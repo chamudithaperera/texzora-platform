@@ -163,30 +163,22 @@
 }
 .network-company {
   position: absolute;
-  top: calc(61% - 100px);
-  left: 35.5%;
+  top: calc(61% - 76px);
+  left: 42%;
   transform: translateX(-50%);
   z-index: 3;
-  padding: 10px 12px;
-  background: #050c19ba;
+  padding: 8px 12px;
+  color: #c5d7ef;
+  background: #050c19b0;
   text-align: center;
-}
-.network-company .brand-logo {
-  width: 123px;
-  filter: brightness(0) invert(1);
-  margin: auto;
-}
-.network-company > span:last-child {
-  display: block;
+  white-space: nowrap;
   font-family: var(--font-geist-mono), monospace;
-  font-size: 7px;
-  color: #79acff;
-  letter-spacing: 0.7px;
-  margin-top: 9px;
+  font-size: 11px;
+  letter-spacing: -0.2px;
 }
 .network-gateway {
   position: absolute;
-  left: 35.5%;
+  left: 42%;
   top: calc(61% - 43px);
   height: 86px;
   width: 8px;
@@ -208,7 +200,7 @@
 .network-modules {
   position: absolute;
   top: 61%;
-  left: 40.5%;
+  left: 46%;
   right: 36px;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -285,12 +277,6 @@
   .network-module > span {
     font-size: 11px;
   }
-  .network-company .brand-logo {
-    width: 150px;
-  }
-  .network-company {
-    top: calc(61% - 112px);
-  }
   .network-industry strong {
     font-size: 29px;
   }
@@ -319,12 +305,6 @@
   }
   .network-module > span {
     font-size: 7px;
-  }
-  .network-company .brand-logo {
-    width: 105px;
-  }
-  .network-company > span:last-child {
-    font-size: 6px;
   }
   .network-industry strong {
     font-size: 21px;
@@ -401,9 +381,6 @@
   }
   .network-swipe-hint > span {
     color: #7199d4;
-  }
-  .network-company .brand-logo {
-    width: 115px;
   }
   .network-module > span {
     font-size: 9px;

@@ -16,19 +16,30 @@ const modules = [
     ],
   },
   {
-    name: "Menus & Recipes", href: "#menu-management",
-    detail: "Every recipe, variation and extra in one place.",
+    name: "Retail & Shops", href: "#products",
+    detail: "A future solution for shops and everyday retail. Planned.",
     pixels: [
-      "00000000000000000", "01111110011111110", "01000001110000010",
-      "01011000100110010", "01000100100001010", "01011000100110010",
-      "01000100100001010", "01011000100110010", "01000000100000010",
-      "01000000100000010", "01111100100111110", "00000011111000000",
-      "00000000100000000",
+      "00011111111111000", "00100000000000100", "01011111111111010",
+      "01010101010101010", "01111111111111110", "00100000000000100",
+      "00101111011110100", "00101001010010100", "00101001010010100",
+      "00101111010010100", "00100000010010100", "00111111111111100",
+      "00000000000000000",
     ],
   },
   {
-    name: "Inventory", href: "#ingredient-inventory",
-    detail: "A clearer picture of the ingredients behind every plate.",
+    name: "Staff Management", href: "#staff-access",
+    detail: "Bring people, roles and workspace access together.",
+    pixels: [
+      "00000001110000000", "00000010001000000", "00110010001001100",
+      "01001010001010010", "01001001110010010", "00110000000001100",
+      "00000011111000000", "00110100000101100", "01000100000100010",
+      "01000100000100010", "01000100000100010", "01110111111101110",
+      "00000000000000000",
+    ],
+  },
+  {
+    name: "Inventory & Purchasing", href: "#ingredient-inventory",
+    detail: "Connect ingredient stock, purchases and low-stock planning.",
     pixels: [
       "00000001110000000", "00000110001100000", "00011000000011000",
       "01100000000000110", "01011000000011010", "01000110001100010",
@@ -38,40 +49,7 @@ const modules = [
     ],
   },
   {
-    name: "Purchasing", href: "#ingredient-inventory",
-    detail: "A connected vision for purchases and ingredient stock.",
-    pixels: [
-      "11000000000000000", "00100000000000000", "00111111111111110",
-      "00010010010010010", "00010010010010010", "00001001001001010",
-      "00001001001001010", "00000111111111100", "00000100000000000",
-      "00000111111111000", "00000000000000000", "00000011000011000",
-      "00000011000011000",
-    ],
-  },
-  {
-    name: "Kitchen & Tables", href: "#kitchen-operations",
-    detail: "From the table to the kitchen, a shared rhythm for service.",
-    pixels: [
-      "00000001110000000", "00000110001100000", "00111000000011100",
-      "01000000000000010", "01000000000000010", "01000000000000010",
-      "00111000000011100", "00001000000010000", "00001000000010000",
-      "00001111111110000", "00001000000010000", "00001111111110000",
-      "00000000000000000",
-    ],
-  },
-  {
-    name: "Staff & Access", href: "#staff-access",
-    detail: "The right workspace view for each responsibility.",
-    pixels: [
-      "00000001110000000", "00001110001110000", "00110000000001100",
-      "00100000000000100", "00100000000100100", "00100000001000100",
-      "00100100010000100", "00100010100000100", "00010001000001000",
-      "00010000000001000", "00001000000010000", "00000110001100000",
-      "00000001110000000",
-    ],
-  },
-  {
-    name: "Reports & Insights", href: "#business-insights",
+    name: "Reports & Analytics", href: "#business-insights",
     detail: "Turn everyday activity into a more useful perspective.",
     pixels: [
       "00000000000000110", "01000000000111010", "01000000111000010",
@@ -106,12 +84,12 @@ function PixelGlyph({ pixels }: { pixels: string[] }) {
 export function HeroModules({ activeIndex, paused }: { activeIndex: number; paused: boolean }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
-  const selected = focusIndex ?? hoverIndex ?? activeIndex;
+  const selected = (hoverIndex ?? focusIndex ?? activeIndex) % modules.length;
   const active = modules[selected];
   return (
     <div className="network-modules module-system" data-paused={paused}>
-      <h2 className="sr-only">Restaurant POS capabilities</h2>
-      <ol className="module-rail" aria-label="Explore the seven planned Restaurant POS capabilities" onPointerLeave={() => setHoverIndex(null)}>
+      <h2 className="sr-only">TexZora software capabilities</h2>
+      <ol className="module-rail" aria-label="Explore five planned TexZora software capabilities" onPointerLeave={() => setHoverIndex(null)}>
         {modules.map(({ name, href, pixels }, index) => (
           <li className={`module-node ${selected === index ? "is-active" : ""}`} key={name} style={{ "--module-order": index } as CSSProperties}>
             <a className="module-pixel-link" href={href} onPointerEnter={() => setHoverIndex(index)} onFocus={() => setFocusIndex(index)} onBlur={() => setFocusIndex(null)} aria-label={`Explore ${name}`}>
@@ -124,7 +102,7 @@ export function HeroModules({ activeIndex, paused }: { activeIndex: number; paus
         ))}
       </ol>
       <div className="module-focus-caption" aria-live="off">
-        <span className="module-caption-index">0{selected + 1}<span> / 07</span></span>
+        <span className="module-caption-index">0{selected + 1}<span> / 0{modules.length}</span></span>
         <div className="module-caption-copy" key={selected}>
           <strong>{active.name}</strong>
           <p>{active.detail}</p>

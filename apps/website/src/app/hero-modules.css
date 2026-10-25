@@ -7,7 +7,7 @@
 .module-rail {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: 100%;
   gap: 2px;
   margin: 0;
@@ -48,12 +48,13 @@
 .module-pixel-art {
   display: block;
   width: 100%;
+  max-height: 110px;
   overflow: visible;
   flex-shrink: 0;
 }
 .pixel-glyph {
-  fill: #bed3ef;
-  opacity: 0.9;
+  fill: #829cbb;
+  opacity: 0.6;
   transition: fill 0.35s, opacity 0.35s;
 }
 .pixel-dot {
@@ -87,11 +88,18 @@
   border-right: 1px solid;
 }
 .module-node.is-active .pixel-glyph {
-  fill: #e0edff;
+  fill: #fff;
   opacity: 1;
+  filter: drop-shadow(0 0 4px #ffffff65);
 }
 .module-node.is-active h3 {
-  color: #eef5ff;
+  color: #fff;
+  text-shadow: 0 0 10px #ffffff60;
+}
+.module-node.is-active .pixel-dot {
+  animation: none;
+  opacity: 1;
+  transform: none;
 }
 .module-node.is-active .pixel-corner {
   opacity: 0.7;

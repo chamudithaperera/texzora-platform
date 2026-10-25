@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { BrandMark } from "./brand";
 
 import { HeroModules, HERO_MODULE_COUNT } from "./hero-modules";
 
@@ -101,15 +100,17 @@ export function HeroNetwork() {
     const draw = (time: number) => {
       context.clearRect(0, 0, width, height);
       const centerY = topPadding + sceneHeight * 0.61;
-      const gateX = width * 0.355;
-      const stageX = width * 0.405;
+      const gateX = width * 0.42;
+      const stageX = width * 0.46;
       const endX = width - 36;
       const tileWidth = (endX - stageX) / HERO_MODULE_COUNT;
       const step = Math.max(4, Math.min(6, tileWidth / 25));
       const laneStep = step;
       const drift = (time * 0.022) % step;
+      const passedColumns = Math.floor((time * 0.022) / step);
+      const cycleDuration = HERO_MODULE_COUNT * 2200;
       const pulseX =
-        gateX + ((time % 15400) / 15400) * (width - gateX + 120) - 60;
+        gateX + ((time % cycleDuration) / cycleDuration) * (width - gateX + 120) - 60;
 
       // Left-side arrivals narrow into the company gateway.
       for (const point of arrivals) {
@@ -142,9 +143,12 @@ export function HeroNetwork() {
           const y = centerY + row * laneStep;
           const pulse = Math.exp(-Math.pow((x - pulseX) / 85, 2));
           const edgeFade = 1 - Math.abs(row) * 0.045;
-          context.globalAlpha = (0.16 + pulse * 0.24) * edgeFade;
-          context.fillStyle = pulse > 0.4 ? "#93c5ff" : "#4e8de8";
-          context.fillRect(x, y, 1.7, 1.7);
+          const particleSeed = (column - passedColumns) * 31 + row * 53;
+          const variation = noise(particleSeed);
+          context.globalAlpha = (0.18 + variation * 0.12 + pulse * 0.24) * edgeFade;
+          context.fillStyle = variation > 0.55 ? "#4c92ff" : "#d6e5ff";
+          const size = 1.8 + noise(particleSeed + 36) * 1.1;
+          context.fillRect(x, y, size, size);
         }
       }
       context.globalAlpha = 1;
@@ -224,12 +228,12 @@ export function HeroNetwork() {
           className="network-viewport"
           tabIndex={0}
           role="region"
-          aria-label="Animated product flow. On small screens, scroll horizontally to follow all seven modules."
+          aria-label="Animated product flow. On small screens, scroll horizontally to follow all five items."
         >
           <div
             className="network-stage"
             role="group"
-            aria-label="Pixels from the left gather at TexZora and flow through seven interactive pixel icons. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
+            aria-label="Pixels from the left gather into an ordered flow through five interactive pixel icons. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
           >
             <div className="network-grid" aria-hidden="true" />
             <canvas
@@ -258,8 +262,7 @@ export function HeroNetwork() {
               </div>
             </div>
             <div className="network-company" aria-hidden="true">
-              <BrandMark />
-              <span>ONE CONNECTED FLOW</span>
+              <span>Everything connected</span>
             </div>
             <div className="network-gateway" aria-hidden="true" />
             <div className="network-beam" aria-hidden="true" />
