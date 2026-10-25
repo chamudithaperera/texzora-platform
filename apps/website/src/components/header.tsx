@@ -5,7 +5,6 @@ import { Brand } from "./brand";
 const links = [
   ["Home", "home"],
   ["Products", "products"],
-  ["Solutions", "solutions"],
   ["Why TexZora", "why-texzora"],
   ["How It Works", "how-it-works"],
   ["Contact", "contact"],

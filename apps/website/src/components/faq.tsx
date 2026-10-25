@@ -1,28 +1,9 @@
 const faqs = [
-  [
-    "What is TexZora Cloud?",
-    "TexZora Cloud is a software platform creating POS, HR and other cloud business systems. This website introduces the TexZora product family, starting with Restaurant POS.",
-  ],
-  [
-    "What types of businesses can use TexZora?",
-    "Our first focus is restaurants, cafés and food service businesses. Retail, hospitality and fitness solutions are on our future roadmap; their scope and availability are still to be determined.",
-  ],
-  [
-    "What is TexZora Restaurant POS?",
-    "Restaurant POS is our flagship product in development. Its planned scope brings billing, menus, kitchen workflows, inventory and reporting into a connected workspace. The interfaces on this page are concept previews with sample data.",
-  ],
-  [
-    "Can TexZora support multiple restaurant branches?",
-    "Multi-branch management is part of the Restaurant POS product vision. We’ll discuss your locations and requirements during discovery and confirm which capabilities are available before any implementation.",
-  ],
-  [
-    "Can I request a product demonstration?",
-    "Yes, use the contact form below to share your interests once demo booking is connected. Our team can then discuss the current development stage and suitable demonstration options. The form clearly states when sending is unavailable.",
-  ],
-  [
-    "Will TexZora offer other business solutions?",
-    "Yes. TexZora’s vision covers POS, HR and other business software. Restaurant POS is our first product in development. The other systems displayed in Our Solutions are placeholders, with their scope and availability still to be defined.",
-  ],
+  ["What does TexZora Cloud build?", "We create cloud business software, including POS systems, HR tools and systems for everyday operations. This website introduces our product family and the direction we’re building towards."],
+  ["Which product is being developed first?", "Restaurant POS is our first product in development. Its planned scope includes billing, menus, kitchen workflows, inventory and reporting. Visit the Restaurant POS website from its product card to learn more."],
+  ["Are all the products available now?", "No. Restaurant POS is in development. The HR, retail, hotel, gym and inventory systems shown here are placeholder concepts, with features and availability still to be defined."],
+  ["How do I find a system for my business?", "Start with the product gallery, then share the type of business you run and the tasks you need help with. Product fit, available features and implementation options need to be confirmed with our team."],
+  ["Can I see a product demonstration?", "Demo booking is not open yet. The product previews on this website are illustrative concepts. The enquiry form shows whether sending is available; once booking opens, we can discuss suitable preview options."],
 ];
 export function Faq() {
   return (

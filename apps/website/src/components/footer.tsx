@@ -9,9 +9,9 @@ export function Footer() {
           <div className="footer-brand">
             <Brand />
             <p>
-              Thoughtfully built software.
+              POS, HR and business software.
               <br />
-              For what your business becomes next.
+              Built around everyday work.
             </p>
             <span className="footer-signoff">
               <span className="status-dot" />A connected future starts here.
@@ -20,12 +20,11 @@ export function Footer() {
           <div>
             <h3>Explore</h3>
             <a href="#products">Our products</a>
-            <a href="#solutions">Our solutions</a>
             <a href="#why-texzora">Why TexZora</a>
             <a href="#how-it-works">How it works</a>
           </div>
           <div>
-            <h3>Our first chapter</h3>
+            <h3>Our first product</h3>
             <a
               href={siteConfig.restaurantUrl}
               target="_blank"

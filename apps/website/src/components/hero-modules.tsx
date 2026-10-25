@@ -5,7 +5,7 @@ import { useState, type CSSProperties } from "react";
 // Original 17 × 13 pixel drawings. Each lit square remains a separate particle.
 const modules = [
   {
-    name: "POS & Billing", href: "#fast-billing",
+    name: "POS & Billing", href: "#products",
     pixels: [
       "00111111111111100", "00100000000000100", "00101111111010100",
       "00100000000000100", "00101111111010100", "00100000000000100",
@@ -25,7 +25,7 @@ const modules = [
     ],
   },
   {
-    name: "Staff Management", href: "#staff-access",
+    name: "Staff Management", href: "#products",
     pixels: [
       "00000001110000000", "00000010001000000", "00110010001001100",
       "01001010001010010", "01001001110010010", "00110000000001100",
@@ -35,7 +35,7 @@ const modules = [
     ],
   },
   {
-    name: "Inventory & Purchasing", href: "#ingredient-inventory",
+    name: "Inventory & Purchasing", href: "#products",
     pixels: [
       "00000001110000000", "00000110001100000", "00011000000011000",
       "01100000000000110", "01011000000011010", "01000110001100010",
@@ -45,7 +45,7 @@ const modules = [
     ],
   },
   {
-    name: "Reports & Analytics", href: "#business-insights",
+    name: "Reports & Analytics", href: "#products",
     pixels: [
       "00000000000000110", "01000000000111010", "01000000111000010",
       "01000011000000000", "01001100000000000", "01110000000001100",

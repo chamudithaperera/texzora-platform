@@ -1,32 +1,7 @@
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Blocks,
-  CheckCheck,
-  Cloud,
-  Combine,
-  CookingPot,
-  Layers3,
-  LayoutGrid,
-  LockKeyhole,
-  Network,
-  Package,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  Users,
-  UtensilsCrossed,
-} from "lucide-react";
+import { ArrowRight, CheckCheck, Cloud, Combine, LockKeyhole, Sparkles, TrendingUp, Users } from "lucide-react";
 import { SolutionsGallery } from "@/components/solutions-gallery";
 import { Hero } from "@/components/hero";
 import { Header } from "@/components/header";
-import {
-  Dashboard,
-  InsightsPreview,
-  KitchenPreview,
-  PhonePreview,
-  PosPreview,
-} from "@/components/product-ui";
 import { ContactForm } from "@/components/contact-form";
 import { contactConfigured } from "@/lib/contact-service";
 import { siteConfig } from "@/lib/config";
@@ -37,50 +12,23 @@ const principles = [
   {
     icon: Combine,
     title: "Simplify operations.",
-    text: "Bring everyday tasks into a more intuitive flow. Less friction. More time for the work that matters.",
+    text: "Turn repeated tasks into clear workflows, from taking an order to keeping business records organised.",
   },
   {
     icon: Users,
     title: "Connect your teams.",
-    text: "Give people a shared picture of the business, with the right tools for each responsibility.",
+    text: "Design tools around the people using them—owners, managers and staff, each with different responsibilities.",
   },
   {
     icon: TrendingUp,
-    title: "Grow with confidence.",
-    text: "Start with what you need. Build on a foundation designed to evolve alongside your ambitions.",
+    title: "Build with purpose.",
+    text: "Develop each product around a specific business need, with a clear scope and room to improve over time.",
   },
 ];
 const reasons = [
-  {
-    icon: Cloud,
-    title: "Your business, within reach.",
-    text: "Cloud-based access is central to our vision, so your workspace can go where your work takes you.",
-  },
-  {
-    icon: Blocks,
-    title: "Connected by design.",
-    text: "A modular approach brings purpose-built tools together around the way a business operates.",
-  },
-  {
-    icon: LockKeyhole,
-    title: "The right access for each role.",
-    text: "Role-based permissions are planned to give teams a focused view of their responsibilities.",
-  },
-  {
-    icon: Sparkles,
-    title: "Thoughtful in the details.",
-    text: "Clear interfaces and practical workflows guide every product decision we make.",
-  },
-  {
-    icon: Network,
-    title: "Ready for what comes next.",
-    text: "Architecture designed with room for future integrations as the product ecosystem develops.",
-  },
-  {
-    icon: Layers3,
-    title: "A workspace of your own.",
-    text: "Multi-tenant SaaS foundations guide our approach to distinct business workspaces.",
-  },
+  { icon: Cloud, title: "Cloud-first software.", text: "We’re designing systems you can access across your working day, with less dependence on a single device." },
+  { icon: Sparkles, title: "Simple to use.", text: "Clear screens and practical workflows help teams focus on their work, rather than learning complicated software." },
+  { icon: LockKeyhole, title: "Built for your team.", text: "Our product direction includes role-based access, so each person has tools suited to their responsibilities." },
 ];
 export default function Home() {
   return (
@@ -93,21 +41,21 @@ export default function Home() {
           <div className="container">
             <div className="section-topline" data-reveal>
               <span className="eyebrow">
-                LESS COMPLEXITY. MORE POSSIBILITY.
+                SOFTWARE FOR EVERYDAY BUSINESS
               </span>
-              <span className="section-index">01 / THE TEXZORA VISION</span>
+              <span className="section-index">01 / ABOUT TEXZORA</span>
             </div>
             <div className="vision-heading" data-reveal>
               <h2>
-                One Vision.
+                Different systems.
                 <br />
-                <span className="text-soft">Smarter Business Operations.</span>
+                <span className="text-soft">One clear purpose.</span>
               </h2>
               <p>
-                Good software should make your day feel simpler. We’re building
-                a family of cloud solutions that brings people, processes and
-                possibilities together. Starting with the everyday needs of real
-                businesses.
+                TexZora Cloud builds business software, from POS systems for sales
+                and service to HR tools for managing people. We’re starting with
+                Restaurant POS and shaping a wider family of products around
+                the everyday work of running a business.
               </p>
             </div>
             <div className="principles">
@@ -127,183 +75,11 @@ export default function Home() {
 
         <SolutionsGallery restaurantUrl={siteConfig.restaurantUrl} />
 
-        <section className="section feature-section" id="solutions">
-          <div className="container">
-            <div className="feature-heading" data-reveal>
-              <span className="eyebrow">RESTAURANT POS, REIMAGINED</span>
-              <h2>
-                Everything Your Restaurant Needs.
-                <br />
-                <span className="text-soft">Beautifully Connected.</span>
-              </h2>
-              <p>
-                From a busy lunch rush to the bigger business picture.
-                <br />
-                Explore the experience we’re designing.
-              </p>
-            </div>
-            <div className="feature-story">
-              <div className="story-copy" data-reveal>
-                <span className="story-number">01 — THE FRONT OF HOUSE</span>
-                <h3>
-                  Keep the conversation flowing.
-                  <br />
-                  <span className="text-soft">And the orders moving.</span>
-                </h3>
-                <p>
-                  Service feels different when your tools keep up. We’re
-                  designing a calm, intuitive counter experience for your
-                  busiest moments.
-                </p>
-                <div className="feature-detail">
-                  <span>
-                    <CreditIcon />
-                  </span>
-                  <div>
-                    <h4 id="fast-billing">Fast Billing & Checkout</h4>
-                    <p>
-                      A touchscreen-first workflow for building orders and
-                      moving through checkout with fewer steps.
-                    </p>
-                  </div>
-                </div>
-                <div className="feature-detail">
-                  <span>
-                    <UtensilsCrossed size={18} />
-                  </span>
-                  <div>
-                    <h4 id="menu-management">Menu, Recipes & Modifiers</h4>
-                    <p>
-                      Flexible menus, ingredient recipes and thoughtful add-on
-                      controls, built around what you serve.
-                    </p>
-                  </div>
-                </div>
-                <a className="text-link" href="#contact">
-                  Let’s talk about your service <ArrowUpRight size={16} />
-                </a>
-              </div>
-              <div className="story-visual pos-story" data-reveal>
-                <PosPreview />
-                <div className="recipe-strip">
-                  <UtensilsCrossed size={22} />
-                  <div>
-                    <b>Recipe & modifiers · Chicken bowl</b>
-                    <p>Rice 150g · Chicken 120g · Greens 50g</p>
-                  </div>
-                  <span>+ Extra dressing</span>
-                </div>
-                <div className="visual-label">
-                  <span>DESIGNED FOR THE EVERYDAY</span>
-                  <span>Concept preview ↗</span>
-                </div>
-              </div>
-            </div>
-            <div className="feature-story story-reverse">
-              <div className="story-copy" data-reveal>
-                <span className="story-number">02 — BEHIND THE SCENES</span>
-                <h3>
-                  Great service starts
-                  <br />
-                  <span className="text-soft">with a connected team.</span>
-                </h3>
-                <p>
-                  Bring a little more order to the rush. Our product vision
-                  connects the floor, the kitchen and the stockroom in one
-                  shared flow.
-                </p>
-                <div className="feature-detail">
-                  <span>
-                    <CookingPot size={18} />
-                  </span>
-                  <div>
-                    <h4 id="kitchen-operations">Kitchen & Table Operations</h4>
-                    <p>
-                      Clear tickets, visible order stages and table workflows
-                      that help every team stay on the same page.
-                    </p>
-                  </div>
-                </div>
-                <div className="feature-detail">
-                  <span>
-                    <Package size={18} />
-                  </span>
-                  <div>
-                    <h4 id="ingredient-inventory">
-                      Smart Ingredient Inventory
-                    </h4>
-                    <p>
-                      A planned view of stock, purchases and low-stock alerts to
-                      help you prepare for the next service.
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="story-visual kitchen-story" data-reveal>
-                <KitchenPreview />
-                <div className="visual-label">
-                  <span>FROM THE FLOOR TO THE KITCHEN</span>
-                  <span>Concept preview ↗</span>
-                </div>
-              </div>
-            </div>
-            <div className="feature-story">
-              <div className="story-copy" data-reveal>
-                <span className="story-number">03 — THE BIGGER PICTURE</span>
-                <h3>
-                  Know your business.
-                  <br />
-                  <span className="text-soft">Plan your next move.</span>
-                </h3>
-                <p>
-                  Turn a day’s activity into a clearer perspective. We’re
-                  bringing meaningful insights and thoughtful access into the
-                  same workspace.
-                </p>
-                <div className="feature-detail">
-                  <span>
-                    <TrendingUp size={18} />
-                  </span>
-                  <div>
-                    <h4 id="business-insights">Business Insights</h4>
-                    <p>
-                      Readable revenue, sales and branch reporting to help you
-                      ask better questions about your business.
-                    </p>
-                  </div>
-                </div>
-                <div className="feature-detail">
-                  <span>
-                    <ShieldCheck size={18} />
-                  </span>
-                  <div>
-                    <h4 id="staff-access">Staff & Access Control</h4>
-                    <p>
-                      Defined roles and permissions so each person can focus on
-                      the work that’s theirs.
-                    </p>
-                  </div>
-                </div>
-                <span className="story-footnote">
-                  All six feature groups describe the planned product scope.
-                </span>
-              </div>
-              <div className="story-visual insight-story" data-reveal>
-                <InsightsPreview />
-                <div className="visual-label">
-                  <span>CLARITY FOR YOUR NEXT CHAPTER</span>
-                  <span>Concept preview ↗</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <section className="section why-section" id="why-texzora">
           <div className="container">
             <div className="section-topline" data-reveal>
-              <span className="eyebrow">THE THINKING BEHIND TEXZORA</span>
-              <span className="section-index">03 / A BETTER FOUNDATION</span>
+              <span className="eyebrow">WHY TEXZORA</span>
+              <span className="section-index">03 / OUR APPROACH</span>
             </div>
             <div className="why-heading" data-reveal>
               <h2>
@@ -313,12 +89,12 @@ export default function Home() {
               </h2>
               <div>
                 <p>
-                  Technology should fit into your world. Our foundations are
-                  shaped by that simple idea.
+                  Every TexZora product starts with a practical question: how can
+                  we make this part of running a business easier?
                 </p>
                 <span className="architecture-note">
                   <span className="status-dot" />
-                  Our design principles & architectural goals
+                  The principles guiding our products
                 </span>
               </div>
             </div>
@@ -339,40 +115,40 @@ export default function Home() {
           <div className="container">
             <div className="section-title-row" data-reveal>
               <div>
-                <span className="eyebrow">A THOUGHTFUL WAY FORWARD</span>
+                <span className="eyebrow">FROM INTEREST TO IMPLEMENTATION</span>
                 <h2>
-                  From First Conversation
+                  Find the Right Software
                   <br />
-                  to <span className="text-soft">Smarter Operations.</span>
+                  <span className="text-soft">for Your Business.</span>
                 </h2>
               </div>
               <p>
-                Your business is unique.
+                Start with what you need.
                 <br />
-                Your journey should reflect that.
+                We’ll help clarify the next step.
               </p>
             </div>
             <div className="journey-grid">
               {[
                 [
-                  "Discover",
-                  "Start with your world.",
-                  "We understand your business, your team and the challenges you want to solve.",
+                  "Explore",
+                  "Meet the product family.",
+                  "Browse our systems and see which product matches the work you want to simplify.",
                 ],
                 [
-                  "Configure",
-                  "Make room for your workflow.",
-                  "We plan your workspace, users and preferences around the available product capabilities.",
+                  "Discuss",
+                  "Tell us what you need.",
+                  "Share your business type, team size and the tasks your software needs to support.",
                 ],
                 [
-                  "Launch",
-                  "Bring your people together.",
-                  "When the relevant product is ready, begin with a considered rollout for your team.",
+                  "Review",
+                  "Understand what’s available.",
+                  "We’ll clarify the product’s development stage, scope and suitable preview options.",
                 ],
                 [
-                  "Grow",
-                  "Keep looking ahead.",
-                  "Explore more possibilities as your needs evolve and new capabilities become available.",
+                  "Plan",
+                  "Agree on the next step.",
+                  "When a product is ready, discuss setup, rollout and support before making a commitment.",
                 ],
               ].map(([title, sub, text], i) => (
                 <article data-reveal key={title}>
@@ -389,108 +165,31 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="showcase-section" id="showcase">
-          <div className="container">
-            <div className="showcase-heading" data-reveal>
-              <span className="eyebrow">ONE CONNECTED PERSPECTIVE</span>
-              <h2>
-                At the counter. On the move.
-                <br />
-                <span className="text-soft">Always a little closer.</span>
-              </h2>
-              <p>
-                A vision for software that connects your business,
-                <br />
-                wherever the day takes you.
-              </p>
-            </div>
-            <div className="device-composition" data-reveal>
-              <div className="showcase-dashboard">
-                <Dashboard />
-              </div>
-              <div className="showcase-pos">
-                <div className="device-bezel">
-                  <PosPreview compact />
-                </div>
-                <div className="device-stand" />
-              </div>
-              <div className="showcase-phone">
-                <PhonePreview />
-              </div>
-              <div className="showcase-orbit" aria-hidden="true" />
-            </div>
-            <div className="showcase-caption">
-              <span>
-                <Cloud size={15} />
-                One workspace. More possibilities.
-              </span>
-              <span>
-                Original concept interfaces · Sample data · Not a release
-                commitment
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="section consultation-section">
-          <div className="container consultation-inner" data-reveal>
-            <div>
-              <span className="eyebrow">LET’S FIND YOUR FIT</span>
-              <h2>
-                Solutions That Fit the Way
-                <br />
-                <span className="text-soft">You Do Business.</span>
-              </h2>
-            </div>
-            <div>
-              <p>
-                A small café or a growing restaurant group. Let’s understand
-                your needs first, then discuss a suitable package and
-                implementation approach. Commercial options will be confirmed
-                together.
-              </p>
-              <div className="consultation-actions">
-                <a className="button" href="#contact">
-                  Talk to Our Team <ArrowUpRight size={17} />
-                </a>
-                <a
-                  className="text-link"
-                  href={siteConfig.restaurantUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Explore Restaurant POS <ArrowUpRight size={16} />
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
         <Faq />
         <section className="contact-section" id="contact">
           <div className="container contact-layout">
             <div className="contact-copy" data-reveal>
-              <span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
+              <span className="eyebrow">LET’S TALK SOFTWARE</span>
               <h2>
-                Let’s Build a<br />
-                Smarter Way to
+                Find the Right<br />
+                Software for
                 <br />
-                Run Your <span>Business.</span>
+                Your <span>Business.</span>
               </h2>
               <p>
-                Have a question, a business challenge or a bigger idea? We’d
-                love to hear what you’re working towards.
+                Interested in Restaurant POS, HR software or another business
+                system? Tell us what you need and what you want to improve.
               </p>
               <div className="contact-points">
                 <span>
-                  <CheckCheck size={17} />A conversation shaped around your
-                  needs
+                  <CheckCheck size={17} />Your business needs and preferred product
                 </span>
                 <span>
                   <CheckCheck size={17} />
-                  An honest look at what we’re building
+                  Current product scope and availability
                 </span>
                 <span>
-                  <CheckCheck size={17} />A thoughtful plan for what comes next
+                  <CheckCheck size={17} />Practical next steps for your team
                 </span>
               </div>
               <div className="contact-orbit" aria-hidden="true">
@@ -509,7 +208,4 @@ export default function Home() {
       <RevealObserver />
     </>
   );
-}
-function CreditIcon() {
-  return <LayoutGrid size={18} />;
 }

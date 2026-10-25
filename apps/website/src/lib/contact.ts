@@ -1,6 +1,11 @@
 import { z } from "zod";
 export const products = [
   "Restaurant POS",
+  "HR Management (concept)",
+  "Retail POS (concept)",
+  "Hotel Management (concept)",
+  "Gym Management (concept)",
+  "Inventory Management (concept)",
   "Future business solutions",
   "General enquiry",
 ] as const;
