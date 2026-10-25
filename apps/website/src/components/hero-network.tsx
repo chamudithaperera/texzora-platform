@@ -5,6 +5,14 @@ import { Pause, Play } from "lucide-react";
 
 import { HeroModules, HERO_MODULE_COUNT } from "./hero-modules";
 
+type CursorParticle = {
+  ox: number;
+  oy: number;
+  hot: number;
+  ring: number;
+  seed: number;
+};
+
 const industries = [
   {
     eyebrow: "YOUR FIRST CHAPTER",
@@ -73,7 +81,18 @@ export function HeroNetwork() {
     if (!context) return;
     const scene = canvas.parentElement;
     if (!scene) return;
+    const hero = canvas.closest<HTMLElement>(".cloud-hero");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mouse = { x: 0, y: 0, on: false };
+    const pointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      mouse.x = event.clientX;
+      mouse.y = event.clientY;
+      mouse.on = true;
+    };
+    const pointerLeave = () => { mouse.on = false; };
+    hero?.addEventListener("pointermove", pointerMove, { passive: true });
+    hero?.addEventListener("pointerleave", pointerLeave);
 
     const noise = (seed: number) => {
       const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
@@ -85,58 +104,123 @@ export function HeroNetwork() {
       lane: (i % 13) - 6,
       speed: 0.75 + noise(i + 109) * 0.5,
       blue: noise(i + 14) > 0.55,
-      size: 1.8 + noise(i + 36) * 1.1,
+      size: 2.6 + noise(i + 36) * 1.1,
+      ox: 0,
+      oy: 0,
+      hot: 0,
+      ring: 6 + noise(i + 203) * 40,
+      seed: noise(i + 307) * Math.PI * 2,
     }));
+    const streamParticles = new Map<string, CursorParticle & { frame: number }>();
+    let frame = 0;
+    let lastDrawTime = elapsedRef.current;
+    let cursorX = 0, cursorY = 0, cursorOn = false;
 
     let width = 0,
       height = 0,
       topPadding = 0,
-      sceneHeight = 0;
+      sceneHeight = 0,
+      sceneWidth = 0,
+      sceneLeft = 0;
     let animation = 0,
       previous = 0,
       elapsed = elapsedRef.current,
       visible = true;
 
+    // Use the same angled square for loose arrivals and the ordered stream.
+    const drawPixel = (x: number, y: number, size: number) => {
+      const half = size / 2;
+      const along = half * 0.94;
+      const across = half * 0.342;
+      context.beginPath();
+      context.moveTo(x - along + across, y - along - across);
+      context.lineTo(x + along + across, y - along + across);
+      context.lineTo(x + along - across, y + along + across);
+      context.lineTo(x - along - across, y + along - across);
+      context.closePath();
+      context.fill();
+    };
+
+    // The prototype's spring-to-ring interaction, shared by both pixel fields.
+    const drawParticle = (
+      x: number, y: number, size: number, blue: boolean, alpha: number,
+      particle: CursorParticle, seconds: number, dt: number,
+    ) => {
+      let tx = 0, ty = 0, near = 0;
+      if (cursorOn) {
+        const dx = cursorX - x, dy = cursorY - y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < 190) {
+          near = 1 - distance / 190;
+          const pull = 0.35 + 0.65 * near;
+          tx = (dx + Math.cos(particle.seed * 3 + seconds * 0.6) * particle.ring) * pull;
+          ty = (dy + Math.sin(particle.seed * 3 + seconds * 0.6) * particle.ring) * pull;
+        }
+      }
+      const ease = 1 - Math.exp(-(near ? 7 : 3.2) * dt);
+      particle.ox += (tx - particle.ox) * ease;
+      particle.oy += (ty - particle.oy) * ease;
+      particle.hot += (near - particle.hot) * ease;
+      context.globalAlpha = Math.min(1, alpha + particle.hot * 0.5);
+      context.fillStyle = particle.hot > 0.12 ? "#c5e3ff" : blue ? "#4c92ff" : "#d6e5ff";
+      drawPixel(x + particle.ox, y + particle.oy, size);
+    };
+
     const draw = (time: number) => {
       context.clearRect(0, 0, width, height);
+      const dt = Math.min(0.07, Math.max(0, (time - lastDrawTime) / 1000));
+      lastDrawTime = time;
+      const seconds = time / 1000;
+      const flowTime = time * 2;
+      frame++;
+      cursorOn = mouse.on && !motion.matches && !paused;
+      if (cursorOn) {
+        const bounds = canvas.getBoundingClientRect();
+        cursorX = mouse.x - bounds.left;
+        cursorY = mouse.y - bounds.top;
+        const glow = context.createRadialGradient(cursorX, cursorY, 0, cursorX, cursorY, 152);
+        glow.addColorStop(0, "#3b82f629");
+        glow.addColorStop(1, "#3b82f600");
+        context.fillStyle = glow;
+        context.globalAlpha = 1;
+        context.fillRect(cursorX - 152, cursorY - 152, 304, 304);
+      }
       const centerY = topPadding + sceneHeight * 0.61;
-      const gateX = width * 0.42;
-      const stageX = width * 0.46;
-      const endX = width - 36;
+      const gateX = sceneLeft + sceneWidth * 0.42;
+      const stageX = sceneLeft + sceneWidth * 0.46;
+      const endX = sceneLeft + sceneWidth - 36;
       const tileWidth = (endX - stageX) / HERO_MODULE_COUNT;
-      const step = Math.max(4, Math.min(6, tileWidth / 25));
+      const step = Math.max(6.5, Math.min(8, tileWidth / 21));
       const laneStep = step;
-      const drift = (time * 0.022) % step;
-      const passedColumns = Math.floor((time * 0.022) / step);
+      const drift = (flowTime * 0.022) % step;
+      const passedColumns = Math.floor((flowTime * 0.022) / step);
       const cycleDuration = HERO_MODULE_COUNT * 2200;
       const pulseX =
         gateX + ((time % cycleDuration) / cycleDuration) * (width - gateX + 120) - 60;
 
       // Left-side arrivals narrow into the company gateway.
       for (const point of arrivals) {
-        const progress = (point.phase + time * 0.000045 * point.speed) % 1;
+        const progress = (point.phase + flowTime * 0.000045 * point.speed) % 1;
         const x = -90 + progress * (gateX + 104);
         const convergence = Math.pow(
           Math.max(0, 1 - (x + 90) / (gateX + 90)),
           1.3,
         );
         const wave =
-          Math.sin(progress * 7.5 + time * 0.0006 + point.phase * 5) * 42 +
-          Math.sin(progress * 15 - time * 0.00025 + point.spread * 4) * 14;
+          Math.sin(progress * 7.5 + flowTime * 0.0006 + point.phase * 5) * 42 +
+          Math.sin(progress * 15 - flowTime * 0.00025 + point.spread * 4) * 14;
         const y =
           centerY +
           point.lane * laneStep +
           convergence * (point.spread * sceneHeight * 0.94 + wave);
         const fade = Math.min(1, Math.max(0, (gateX + 16 - x) / 32));
-        context.globalAlpha = (0.38 + (1 - convergence) * 0.4) * fade;
-        context.fillStyle = point.blue ? "#4c92ff" : "#d6e5ff";
-        context.fillRect(x, y, point.size, point.size);
+        drawParticle(x, y, point.size, point.blue, (0.38 + (1 - convergence) * 0.4) * fade, point, seconds, dt);
       }
 
       // One shared phase keeps every row aligned in a continuous moving grid.
       // Wrap the phase by one cell, rather than wrapping individual particles.
       const columns = Math.ceil((width - gateX) / step) + 2;
-      for (let row = -8; row <= 8; row++) {
+      for (let row = -5; row <= 5; row++) {
         for (let column = 0; column < columns; column++) {
           const x = gateX - step + column * step + drift;
           if (x < gateX || x > width) continue;
@@ -145,21 +229,38 @@ export function HeroNetwork() {
           const edgeFade = 1 - Math.abs(row) * 0.045;
           const particleSeed = (column - passedColumns) * 31 + row * 53;
           const variation = noise(particleSeed);
-          context.globalAlpha = (0.18 + variation * 0.12 + pulse * 0.24) * edgeFade;
-          context.fillStyle = variation > 0.55 ? "#4c92ff" : "#d6e5ff";
-          const size = 1.8 + noise(particleSeed + 36) * 1.1;
-          context.fillRect(x, y, size, size);
+          const key = `${row}:${column - passedColumns}`;
+          let particle = streamParticles.get(key);
+          if (!particle) {
+            particle = { ox: 0, oy: 0, hot: 0, ring: 6 + noise(particleSeed + 203) * 40, seed: variation * Math.PI * 2, frame };
+            streamParticles.set(key, particle);
+          }
+          particle.frame = frame;
+          const size = 2.6 + noise(particleSeed + 36) * 1.1;
+          drawParticle(x, y, size, variation > 0.55, (0.12 + variation * 0.08 + pulse * 0.3) * edgeFade, particle, seconds, dt);
         }
+      }
+      for (const [key, particle] of streamParticles) {
+        if (particle.frame !== frame) streamParticles.delete(key);
       }
       context.globalAlpha = 1;
     };
 
     const resize = () => {
+      const viewport = scene.closest<HTMLElement>(".network-viewport");
+      const content = scene.parentElement;
+      if (viewport && content) {
+        const inset = (viewport.clientWidth - content.clientWidth) / 2;
+        canvas.style.left = `${-inset}px`;
+        canvas.style.width = `${Math.max(viewport.clientWidth, scene.clientWidth + inset * 2)}px`;
+      }
       const bounds = canvas.getBoundingClientRect();
       const sceneBounds = scene.getBoundingClientRect();
       width = bounds.width;
       height = bounds.height;
       sceneHeight = sceneBounds.height;
+      sceneWidth = sceneBounds.width;
+      sceneLeft = sceneBounds.left - bounds.left;
       topPadding = sceneBounds.top - bounds.top;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * ratio);
@@ -199,6 +300,7 @@ export function HeroNetwork() {
     };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(scene);
+    if (scene.parentElement) resizeObserver.observe(scene.parentElement);
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       resume();
@@ -215,6 +317,8 @@ export function HeroNetwork() {
       intersection.disconnect();
       document.removeEventListener("visibilitychange", resume);
       motion.removeEventListener("change", resume);
+      hero?.removeEventListener("pointermove", pointerMove);
+      hero?.removeEventListener("pointerleave", pointerLeave);
     };
   }, [paused]);
 
@@ -230,46 +334,48 @@ export function HeroNetwork() {
           role="region"
           aria-label="Animated product flow. On small screens, scroll horizontally to follow all five items."
         >
-          <div
-            className="network-stage"
-            role="group"
-            aria-label="Pixels from the left gather into an ordered flow through five interactive pixel icons. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
-          >
-            <div className="network-grid" aria-hidden="true" />
-            <canvas
-              className="network-flow-canvas"
-              ref={canvasRef}
-              aria-hidden="true"
-            />
-            <div className="network-industry" aria-hidden="true">
-              <div className="industry-cycle" key={industryIndex}>
-                <span>{industry.eyebrow}</span>
-                <strong>
-                  {industry.first}
-                  <br />
-                  {industry.second}
-                </strong>
-                <small>{industry.detail}</small>
-                <em>{industry.status}</em>
+          <div className="container network-content">
+            <div
+              className="network-stage"
+              role="group"
+              aria-label="Pixels from the left gather into an ordered flow through five interactive pixel icons. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
+            >
+              <div className="network-grid" aria-hidden="true" />
+              <canvas
+                className="network-flow-canvas"
+                ref={canvasRef}
+                aria-hidden="true"
+              />
+              <div className="network-industry" aria-hidden="true">
+                <div className="industry-cycle" key={industryIndex}>
+                  <span>{industry.eyebrow}</span>
+                  <strong>
+                    {industry.first}
+                    <br />
+                    {industry.second}
+                  </strong>
+                  <small>{industry.detail}</small>
+                  <em>{industry.status}</em>
+                </div>
+                <div className="industry-progress">
+                  {industries.map((item, index) => (
+                    <span
+                      key={item.first}
+                      className={index === industryIndex ? "is-active" : ""}
+                    />
+                  ))}
+                </div>
               </div>
-              <div className="industry-progress">
-                {industries.map((item, index) => (
-                  <span
-                    key={item.first}
-                    className={index === industryIndex ? "is-active" : ""}
-                  />
-                ))}
+              <div className="network-company" aria-hidden="true">
+                <span>Everything connected</span>
               </div>
+              <div className="network-gateway" aria-hidden="true" />
+              <div className="network-beam" aria-hidden="true" />
+              <HeroModules activeIndex={activeModule} paused={paused} />
+              <span className="network-disclaimer">
+                PRODUCT VISION · CAPABILITIES IN DEVELOPMENT
+              </span>
             </div>
-            <div className="network-company" aria-hidden="true">
-              <span>Everything connected</span>
-            </div>
-            <div className="network-gateway" aria-hidden="true" />
-            <div className="network-beam" aria-hidden="true" />
-            <HeroModules activeIndex={activeModule} paused={paused} />
-            <span className="network-disclaimer">
-              PRODUCT VISION · CAPABILITIES IN DEVELOPMENT
-            </span>
           </div>
         </div>
         <button
