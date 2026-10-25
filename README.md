@@ -1,0 +1,82 @@
+# TexZora Platform
+
+The TexZora Cloud corporate website, built with Next.js App Router, TypeScript, Tailwind CSS 4, Geist and Lucide. This repository is an npm workspace; the only implemented application is `apps/website`. Future admin, restaurant marketing, tenant POS and backend applications can be added as separate workspaces without changing this website.
+
+## Local development
+
+Requires Node.js 22+ and npm. From the repository root:
+
+```sh
+npm ci
+cp apps/website/.env.example apps/website/.env.local
+npm run dev
+```
+
+Open http://localhost:3000. The email integration is optional for local preview; the form clearly states that requests cannot be sent until configured.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+Use one Next.js process per build directory; stop development before production builds. `next typegen` creates route types for standalone typechecking. Build and start from the root or run the matching npm scripts in `apps/website`.
+
+## Structure
+
+- `apps/website/src/app/`: static homepage, global design tokens and responsive styles, SEO routes, original Open Graph image, draft legal pages and server-only contact endpoint.
+- `apps/website/src/components/`: reusable navigation, branding, original product interfaces, contact form, FAQ, footer and progressive scroll reveals.
+- `apps/website/src/lib/`: site configuration, shared Zod validation, server email service, rate limiting and contact tests.
+- `package-lock.json`: committed dependency versions for reproducible installs.
+
+## Content and design
+
+Original white, ice-blue and deep-navy art direction, with broad editorial/storytelling inspiration from Surge Cloud. No competitor source code, text, logos or imagery is used. Product graphics and food illustrations are React/SVG/CSS. UI previews contain illustrative restaurant/account data and are labelled concepts. Restaurant POS is in development; other products are explicitly planned. No customer claims, pricing, release dates or operational guarantees are invented.
+
+Menu category filters, sample cart add/remove/complete controls and hero week/month charts are interactive local demonstrations. The sample checkout processes no payment. Mobile navigation supports Escape, focus wrapping, closing on selection and desktop resize. FAQ uses native exclusive `details`. Content remains visible without scroll observers; reduced-motion preferences disable motion.
+
+Replace the abstract symbol in `components/brand.tsx` and the favicon/OG route when final brand assets are available. Set `NEXT_PUBLIC_RESTAURANT_URL` at build time to change external product links. These links point to a future separate product site; this repository does not implement or guarantee that destination's availability.
+
+## Contact integration
+
+Set in `apps/website/.env.local` locally, or your hosting environment:
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Server-only Resend sending key. |
+| `CONTACT_FROM_EMAIL` | Sender on your verified Resend domain, e.g. `TexZora <website@your-verified-domain>`. |
+| `CONTACT_TO_EMAIL` | Company inbox receiving enquiries. |
+| `CONTACT_ALLOWED_ORIGIN` | Public origin, e.g. `https://texzora.cloud`, without a trailing slash. Leave unset for localhost. |
+| `TRUST_PROXY` | `true` only behind infrastructure that overwrites forwarding headers. |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional shared rate limiter for serverless/multiple instances. |
+
+The homepage checks configuration during static generation. **Rebuild/redeploy after changing the delivery variables** so the visible form setup state updates. Secrets remain server-only. `NEXT_PUBLIC_RESTAURANT_URL` is the only public environment value.
+
+The endpoint validates the same Zod schema as the client, rejects honeypots, bounds body size to 16 KB including streamed bodies, checks browser origins and limits submissions to five per 15 minutes. Without Redis, limits are per process and reset on restart; with `TRUST_PROXY=false`, requests share a conservative common bucket. For public production, configure shared Redis and a trusted proxy. Redis errors fail closed. Hashed IP counters expire after 15 minutes. Logs do not include enquiry details or credentials.
+
+Success requires a successful Resend response containing a message ID. This confirms provider acceptance, not final inbox delivery. Configure delivery monitoring in Resend for bounces/failures. No database/CRM storage is implemented. Network failure is reported without claiming delivery. Test configured delivery with your own inbox before launch. The test suite mocks the provider and never sends real emails.
+
+The privacy and terms pages are explicitly **drafts**, excluded from indexing. Finalize legal entity details, privacy contact, retention policy, processor terms and applicable law before enabling public collection. No analytics are installed.
+
+## Deploy and connect texzora.cloud (manual)
+
+No deployment, DNS changes or production pushes are performed by this project setup.
+
+### Vercel
+
+1. Import this repository and select Next.js. Set **Root Directory** to `apps/website` and enable inclusion of source files outside that root if prompted for the monorepo lockfile.
+2. Use `npm ci` for installation from the workspace root (or retain Vercel's npm workspace detection), `npm run build` inside the selected root, and the default Next.js output settings. Node.js 22 or newer is required.
+3. Add the environment variables above, including the verified sender and company inbox. For production, set `CONTACT_ALLOWED_ORIGIN=https://texzora.cloud`, trusted proxy handling and shared Redis. Preview deployments should omit the canonical contact origin or use their own origin.
+4. Deploy a preview, review content, complete the legal drafts and test actual email receipt. Deploy production manually when approved.
+5. In the hosting project's **Domains**, add `texzora.cloud` (optionally `www.texzora.cloud`). At your DNS provider, enter the exact A/CNAME/verification values returned by the hosting dashboard. Do not assume or reuse historical IP addresses. Wait for verification and HTTPS issuance; choose the apex as canonical and redirect www if added.
+6. Verify `/`, `/sitemap.xml`, `/robots.txt`, `/opengraph-image`, anchor navigation and contact receipt on the real domain. Keep admin and restaurant subdomains in their own future projects.
+
+### Node hosting
+
+Run `npm ci && npm run build` at the repository root, then `npm start` with the environment configured and a TLS reverse proxy forwarding to the selected `PORT` (default 3000). Configure trusted forwarding headers at the proxy. Point the domain using that host's supplied DNS records. The server contact endpoint requires a Node runtime; static-only hosting/export will not provide email submission.
+
+## Verification
+
+See [VERIFICATION.md](VERIFICATION.md) for the recorded checks and browser findings. No production contact credentials were supplied, so real email receipt is a required operator check before launch.
