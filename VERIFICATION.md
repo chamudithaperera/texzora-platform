@@ -39,7 +39,7 @@ Verified interactions:
 - Mobile menu opens, closes with Escape, closes on link selection, and wraps keyboard focus from the toggle to the final menu link.
 - Section navigation reaches the intended anchors with an offset for the fixed header; no broken internal anchor destinations or empty link targets were found.
 - Menu category filtering shows the correct sample items. Adding/removing a sample drink updates the order; completing a demo order clears it and confirms no payment was taken.
-- Hero Week/Month controls update sample metrics and the revenue chart; checked again against the production server.
+- The latest hero uses an original blue animated point-cloud globe and dotted product modules. The former dashboard hero and its Week/Month controls were replaced. The new hero was visually checked at desktop and mobile sizes; all five requested widths passed the overflow check, mobile navigation passed, and the browser error log was empty. Production build and lint passed after the redesign.
 - FAQ permits one answer open at a time.
 - Empty contact submission shows four invalid required fields and a clear error. Valid input while unconfigured reports that details were neither sent nor stored.
 - Browser error log was empty during the checked session.

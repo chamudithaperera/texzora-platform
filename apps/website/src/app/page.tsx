@@ -1,9 +1,7 @@
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Blocks,
-  Check,
   CheckCheck,
   Cloud,
   Combine,
@@ -21,6 +19,7 @@ import {
   UtensilsCrossed,
   Workflow,
 } from "lucide-react";
+import { Hero } from "@/components/hero";
 import { Header } from "@/components/header";
 import {
   Dashboard,
@@ -87,102 +86,9 @@ const reasons = [
 export default function Home() {
   return (
     <>
-      <Header />
+      <Header darkHero />
       <main id="main-content">
-        <section className="hero" id="home">
-          <div className="hero-atmosphere" aria-hidden="true" />
-          <div className="hero-orbit orbit-one" aria-hidden="true" />
-          <div className="hero-orbit orbit-two" aria-hidden="true" />
-          <div className="container hero-content">
-            <div className="hero-announcement">
-              <span className="status-dot" />
-              WELCOME TO TEXZORA CLOUD
-              <span className="announcement-line" />
-              <span>Built for what’s next</span>
-              <ArrowUpRight size={13} />
-            </div>
-            <h1>
-              Cloud Software That
-              <br />
-              Moves Business{" "}
-              <span className="hero-blue">
-                Forward<span className="headline-period">.</span>
-                <svg
-                  viewBox="0 0 400 15"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M4 11Q180-4 396 6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-            </h1>
-            <p className="hero-description">
-              Smarter business operations begin with better-connected software.
-              <br className="desktop-break" /> TexZora brings powerful,
-              intuitive cloud solutions to the businesses shaping tomorrow.
-            </p>
-            <div className="hero-actions">
-              <a className="button" href="#solutions">
-                Explore Our Solutions <ArrowUpRight size={18} />
-              </a>
-              <a className="button button-white" href="#contact">
-                Request a Demo <ArrowRight size={17} />
-              </a>
-            </div>
-            <div className="hero-notes">
-              <span>
-                <Check size={13} />
-                Thoughtfully connected
-              </span>
-              <span>
-                <Check size={13} />
-                Built around your business
-              </span>
-            </div>
-            <div className="hero-product">
-              <div className="hero-product-frame">
-                <Dashboard interactive />
-              </div>
-              <div className="floating-chip chip-kitchen">
-                <span className="chip-icon">
-                  <CookingPot size={22} />
-                </span>
-                <div>
-                  <b>From counter to kitchen.</b>
-                  <span>Everything in a better flow.</span>
-                </div>
-                <span className="chip-check">
-                  <Check size={12} />
-                </span>
-              </div>
-              <div className="floating-chip chip-insight">
-                <span className="chip-icon green">
-                  <TrendingUp size={22} />
-                </span>
-                <div>
-                  <span>Clarity. In every decision.</span>
-                  <b>Made for your next chapter.</b>
-                </div>
-              </div>
-              <div className="product-caption">
-                <span className="caption-line" />A glimpse of what we’re
-                building{" "}
-                <span className="muted">· Concept interface, sample data</span>
-                <span className="caption-line" />
-              </div>
-            </div>
-          </div>
-          <a className="scroll-cue" href="#vision">
-            <ArrowDown size={14} />
-            <span>MEET YOUR NEXT CHAPTER</span>
-          </a>
-        </section>
+        <Hero />
 
         <section className="section vision-section" id="vision">
           <div className="container">

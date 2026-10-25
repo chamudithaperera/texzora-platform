@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { siteConfig } from "@/lib/config";
 import "./globals.css";
+import "./hero.css";
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-geist",

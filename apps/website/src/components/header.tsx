@@ -10,7 +10,7 @@ const links = [
   ["How It Works", "how-it-works"],
   ["Contact", "contact"],
 ];
-export function Header() {
+export function Header({ darkHero = false }: { darkHero?: boolean }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("home");
@@ -73,7 +73,9 @@ export function Header() {
     };
   }, [open]);
   return (
-    <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
+    <header
+      className={`site-header ${darkHero ? "over-dark-hero" : ""} ${scrolled ? "is-scrolled" : ""}`}
+    >
       <div className="header-inner">
         <Brand />
         <button
