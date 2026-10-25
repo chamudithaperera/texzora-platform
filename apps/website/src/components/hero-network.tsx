@@ -4,43 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { BrandMark } from "./brand";
 
-const modules = [
-  {
-    name: "POS & Billing",
-    paths: ["M10 17H90V64H10ZM21 27H79V50H21ZM39 64V73M61 64V73M29 73H71"],
-  },
-  {
-    name: "Menus & Recipes",
-    paths: ["M10 13H90V71H10ZM23 26H39V42H23ZM51 27H77M51 39H77M23 55H77"],
-  },
-  {
-    name: "Inventory",
-    paths: [
-      "M12 25L50 8L88 25V62L50 78L12 62ZM12 25L50 43L88 25M50 43V78M31 16L69 34",
-    ],
-  },
-  {
-    name: "Purchasing",
-    paths: [
-      "M9 13H21L32 55H76L88 24H25M38 36H75M41 46H71",
-      "M44 68A5 5 0 1 1 34 68A5 5 0 1 1 44 68M74 68A5 5 0 1 1 64 68A5 5 0 1 1 74 68",
-    ],
-  },
-  {
-    name: "Kitchen & Tables",
-    paths: ["M12 57H88M21 52A29 29 0 0 1 79 52M49 17V24M14 68H86M34 77H66"],
-  },
-  {
-    name: "Staff & Access",
-    paths: [
-      "M50 27A13 13 0 1 1 24 27A13 13 0 1 1 50 27M11 69V61A26 26 0 0 1 58 46M63 16L87 25V44C87 58 73 66 63 71M60 41L68 49L80 33",
-    ],
-  },
-  {
-    name: "Reports & Insights",
-    paths: ["M12 12V71H90M27 58V43H38V58M48 58V31H59V58M69 58V18H80V58"],
-  },
-];
+import { HeroModules, HERO_MODULE_COUNT } from "./hero-modules";
 
 const industries = [
   {
@@ -79,6 +43,8 @@ export function HeroNetwork() {
   const elapsedRef = useRef(0);
   const [industryIndex, setIndustryIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [activeModule, setActiveModule] = useState(0);
+  const moduleStepRef = useRef(0);
   const industry = industries[industryIndex];
 
   useEffect(() => {
@@ -110,20 +76,6 @@ export function HeroNetwork() {
     if (!scene) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    // Sample each module on the same grid used by the moving particles.
-    // These masks only set brightness; the pixels themselves keep travelling right.
-    const masks = modules.map(({ paths }) => {
-      const mask = document.createElement("canvas");
-      mask.width = 100;
-      mask.height = 84;
-      const pen = mask.getContext("2d")!;
-      pen.strokeStyle = "white";
-      pen.lineWidth = 5.8;
-      pen.lineJoin = "round";
-      pen.lineCap = "round";
-      paths.forEach((path) => pen.stroke(new Path2D(path)));
-      return pen.getImageData(0, 0, 100, 84).data;
-    });
     const noise = (seed: number) => {
       const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
       return value - Math.floor(value);
@@ -152,11 +104,12 @@ export function HeroNetwork() {
       const gateX = width * 0.355;
       const stageX = width * 0.405;
       const endX = width - 36;
-      const tileWidth = (endX - stageX) / modules.length;
+      const tileWidth = (endX - stageX) / HERO_MODULE_COUNT;
       const step = Math.max(5, Math.min(7, tileWidth / 17));
       const laneStep = Math.max(4.7, Math.min(6.3, tileWidth * 0.058));
       const drift = time * 0.028;
-      const pulseX = gateX + ((time * 0.085) % (width - gateX + 150)) - 70;
+      const pulseX =
+        gateX + ((time % 15400) / 15400) * (width - gateX + 120) - 60;
 
       // Left-side arrivals narrow into the company gateway.
       for (const point of arrivals) {
@@ -179,49 +132,31 @@ export function HeroNetwork() {
         context.fillRect(x, y, point.size, point.size);
       }
 
-      // The same direction continues through the entire product chain. A moving
-      // lattice lights up wherever it intersects a module's shape mask.
+      // Moving packets travel in ordered lanes behind the connected module cards.
       const columns = Math.ceil((width - gateX + 110) / step);
-      for (let row = -6; row <= 6; row++) {
+      for (let row = -4; row <= 4; row++) {
         for (let column = 0; column < columns; column++) {
           const x =
             gateX - 4 + ((column * step + drift) % (width - gateX + 90));
           if (x > width + 8) continue;
-          const y = centerY + row * laneStep;
-          const moduleIndex = Math.floor((x - stageX) / tileWidth);
-          let shape = false;
-          if (moduleIndex >= 0 && moduleIndex < modules.length) {
-            const localX = ((x - stageX) % tileWidth) / tileWidth;
-            const glyphWidth = tileWidth * 0.88;
-            const glyphHeight = laneStep * 12.8;
-            const sampleX = Math.floor(((localX - 0.06) / 0.88) * 100);
-            const sampleY = Math.floor(
-              ((y - centerY + glyphHeight / 2) / glyphHeight) * 84,
-            );
-            if (
-              glyphWidth > 0 &&
-              sampleX >= 0 &&
-              sampleX < 100 &&
-              sampleY >= 0 &&
-              sampleY < 84
-            ) {
-              shape =
-                masks[moduleIndex][(sampleY * 100 + sampleX) * 4 + 3] > 80;
-            }
-          }
-          const pulse = Math.exp(-Math.pow((x - pulseX) / 125, 2));
+          const y = centerY + row * laneStep * 1.05;
+          const pulse = Math.exp(-Math.pow((x - pulseX) / 85, 2));
           const gather = Math.exp(-Math.pow((x - gateX) / 45, 2));
-          context.globalAlpha = shape
-            ? 0.64 + pulse * 0.34
-            : 0.12 + pulse * 0.22 + gather * 0.2;
-          context.fillStyle = shape
-            ? "#e8f2ff"
-            : row % 3 === 0
-              ? "#75adff"
-              : "#3b82f6";
-          const size = shape ? 2.5 : 1.7;
+          context.globalAlpha = 0.06 + pulse * 0.42 + gather * 0.2;
+          context.fillStyle = pulse > 0.4 ? "#b8dcff" : "#3b82f6";
+          const size = pulse > 0.4 ? 2.2 : 1.5;
           context.fillRect(x, y, size, size);
         }
+      }
+      // A narrow pulse and three fine rails keep the system visually connected.
+      for (let lane = -1; lane <= 1; lane++) {
+        context.globalAlpha = lane === 0 ? 0.22 : 0.08;
+        context.strokeStyle = "#65a9ff";
+        context.lineWidth = 0.7;
+        context.beginPath();
+        context.moveTo(gateX, centerY + lane * 10);
+        context.lineTo(width, centerY + lane * 10);
+        context.stroke();
       }
       context.globalAlpha = 1;
     };
@@ -249,6 +184,11 @@ export function HeroNetwork() {
       if (time - previous >= 1000 / 30) {
         elapsed += Math.min(time - previous, 70);
         previous = time;
+        const step = Math.floor(elapsed / 2200) % HERO_MODULE_COUNT;
+        if (step !== moduleStepRef.current) {
+          moduleStepRef.current = step;
+          setActiveModule(step);
+        }
         draw(elapsed);
       }
       animation = requestAnimationFrame(tick);
@@ -299,8 +239,8 @@ export function HeroNetwork() {
         >
           <div
             className="network-stage"
-            role="img"
-            aria-label="Scattered blue pixels arrive from the left and gather at TexZora before continuing in ordered rows through seven product modules. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
+            role="group"
+            aria-label="Pixels from the left gather at TexZora and connect seven interactive product previews. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
           >
             <div className="network-grid" aria-hidden="true" />
             <canvas
@@ -334,13 +274,7 @@ export function HeroNetwork() {
             </div>
             <div className="network-gateway" aria-hidden="true" />
             <div className="network-beam" aria-hidden="true" />
-            <div className="network-modules" aria-hidden="true">
-              {modules.map(({ name }) => (
-                <div className="network-module" key={name}>
-                  <span>{name}</span>
-                </div>
-              ))}
-            </div>
+            <HeroModules activeIndex={activeModule} paused={paused} />
             <span className="network-disclaimer">
               PRODUCT VISION · CAPABILITIES IN DEVELOPMENT
             </span>

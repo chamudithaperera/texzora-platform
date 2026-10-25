@@ -259,7 +259,7 @@ export default function Home() {
                     <CreditIcon />
                   </span>
                   <div>
-                    <h4>Fast Billing & Checkout</h4>
+                    <h4 id="fast-billing">Fast Billing & Checkout</h4>
                     <p>
                       A touchscreen-first workflow for building orders and
                       moving through checkout with fewer steps.
@@ -271,7 +271,7 @@ export default function Home() {
                     <UtensilsCrossed size={18} />
                   </span>
                   <div>
-                    <h4>Menu, Recipes & Modifiers</h4>
+                    <h4 id="menu-management">Menu, Recipes & Modifiers</h4>
                     <p>
                       Flexible menus, ingredient recipes and thoughtful add-on
                       controls, built around what you serve.
@@ -316,7 +316,7 @@ export default function Home() {
                     <CookingPot size={18} />
                   </span>
                   <div>
-                    <h4>Kitchen & Table Operations</h4>
+                    <h4 id="kitchen-operations">Kitchen & Table Operations</h4>
                     <p>
                       Clear tickets, visible order stages and table workflows
                       that help every team stay on the same page.
@@ -328,7 +328,9 @@ export default function Home() {
                     <Package size={18} />
                   </span>
                   <div>
-                    <h4>Smart Ingredient Inventory</h4>
+                    <h4 id="ingredient-inventory">
+                      Smart Ingredient Inventory
+                    </h4>
                     <p>
                       A planned view of stock, purchases and low-stock alerts to
                       help you prepare for the next service.
@@ -362,7 +364,7 @@ export default function Home() {
                     <TrendingUp size={18} />
                   </span>
                   <div>
-                    <h4>Business Insights</h4>
+                    <h4 id="business-insights">Business Insights</h4>
                     <p>
                       Readable revenue, sales and branch reporting to help you
                       ask better questions about your business.
@@ -374,7 +376,7 @@ export default function Home() {
                     <ShieldCheck size={18} />
                   </span>
                   <div>
-                    <h4>Staff & Access Control</h4>
+                    <h4 id="staff-access">Staff & Access Control</h4>
                     <p>
                       Defined roles and permissions so each person can focus on
                       the work that’s theirs.
