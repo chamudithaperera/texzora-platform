@@ -105,9 +105,9 @@ export function HeroNetwork() {
       const stageX = width * 0.405;
       const endX = width - 36;
       const tileWidth = (endX - stageX) / HERO_MODULE_COUNT;
-      const step = Math.max(5, Math.min(7, tileWidth / 17));
-      const laneStep = Math.max(4.7, Math.min(6.3, tileWidth * 0.058));
-      const drift = time * 0.028;
+      const step = Math.max(4, Math.min(6, tileWidth / 25));
+      const laneStep = step;
+      const drift = (time * 0.022) % step;
       const pulseX =
         gateX + ((time % 15400) / 15400) * (width - gateX + 120) - 60;
 
@@ -132,31 +132,20 @@ export function HeroNetwork() {
         context.fillRect(x, y, point.size, point.size);
       }
 
-      // Moving packets travel in ordered lanes behind the connected module cards.
-      const columns = Math.ceil((width - gateX + 110) / step);
-      for (let row = -4; row <= 4; row++) {
+      // One shared phase keeps every row aligned in a continuous moving grid.
+      // Wrap the phase by one cell, rather than wrapping individual particles.
+      const columns = Math.ceil((width - gateX) / step) + 2;
+      for (let row = -8; row <= 8; row++) {
         for (let column = 0; column < columns; column++) {
-          const x =
-            gateX - 4 + ((column * step + drift) % (width - gateX + 90));
-          if (x > width + 8) continue;
-          const y = centerY + row * laneStep * 1.05;
+          const x = gateX - step + column * step + drift;
+          if (x < gateX || x > width) continue;
+          const y = centerY + row * laneStep;
           const pulse = Math.exp(-Math.pow((x - pulseX) / 85, 2));
-          const gather = Math.exp(-Math.pow((x - gateX) / 45, 2));
-          context.globalAlpha = 0.06 + pulse * 0.42 + gather * 0.2;
-          context.fillStyle = pulse > 0.4 ? "#b8dcff" : "#3b82f6";
-          const size = pulse > 0.4 ? 2.2 : 1.5;
-          context.fillRect(x, y, size, size);
+          const edgeFade = 1 - Math.abs(row) * 0.045;
+          context.globalAlpha = (0.16 + pulse * 0.24) * edgeFade;
+          context.fillStyle = pulse > 0.4 ? "#93c5ff" : "#4e8de8";
+          context.fillRect(x, y, 1.7, 1.7);
         }
-      }
-      // A narrow pulse and three fine rails keep the system visually connected.
-      for (let lane = -1; lane <= 1; lane++) {
-        context.globalAlpha = lane === 0 ? 0.22 : 0.08;
-        context.strokeStyle = "#65a9ff";
-        context.lineWidth = 0.7;
-        context.beginPath();
-        context.moveTo(gateX, centerY + lane * 10);
-        context.lineTo(width, centerY + lane * 10);
-        context.stroke();
       }
       context.globalAlpha = 1;
     };
@@ -240,7 +229,7 @@ export function HeroNetwork() {
           <div
             className="network-stage"
             role="group"
-            aria-label="Pixels from the left gather at TexZora and connect seven interactive product previews. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
+            aria-label="Pixels from the left gather at TexZora and flow through seven interactive pixel icons. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
           >
             <div className="network-grid" aria-hidden="true" />
             <canvas
