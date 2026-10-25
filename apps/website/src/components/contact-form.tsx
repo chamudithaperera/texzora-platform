@@ -19,6 +19,11 @@ export function ContactForm({ configured }: { configured: boolean }) {
       setErrors(parsed.error.flatten().fieldErrors);
       setStatus("error");
       setMessage("Please check the highlighted fields.");
+      const firstField = parsed.error.issues[0]?.path[0];
+      if (typeof firstField === "string") {
+        const control = form.elements.namedItem(firstField);
+        if (control instanceof HTMLElement) control.focus();
+      }
       return;
     }
     setErrors({});

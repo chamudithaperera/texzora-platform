@@ -378,6 +378,14 @@ export default function Home() {
               </div>
               <div className="story-visual pos-story" data-reveal>
                 <PosPreview />
+                <div className="recipe-strip">
+                  <UtensilsCrossed size={22} />
+                  <div>
+                    <b>Recipe & modifiers · Chicken bowl</b>
+                    <p>Rice 150g · Chicken 120g · Greens 50g</p>
+                  </div>
+                  <span>+ Extra dressing</span>
+                </div>
                 <div className="visual-label">
                   <span>DESIGNED FOR THE EVERYDAY</span>
                   <span>Concept preview ↗</span>

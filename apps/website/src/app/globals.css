@@ -5533,3 +5533,418 @@ select[aria-invalid="true"] {
     transform: none;
   }
 }
+
+/* Readable editorial type; miniature interfaces retain their visual scale. */
+.main-nav > a {
+  font-size: 12px;
+  color: #52617a;
+}
+.nav-explore,
+.button-small {
+  font-size: 11px;
+}
+.hero-description {
+  font-size: 15px;
+  color: #52647e;
+}
+.text-soft {
+  color: #6a7b94;
+}
+.vision-heading p,
+.principles p,
+.section-title-row > p,
+.flagship-copy > p,
+.feature-heading p,
+.story-copy > p,
+.feature-detail p,
+.journey-grid p,
+.consultation-inner > div > p,
+.faq-layout > div > p,
+.faq-item p,
+.showcase-heading p {
+  font-size: 14px;
+  color: #536580;
+  line-height: 1.85;
+}
+.vision-heading p {
+  max-width: 440px;
+}
+.principles p {
+  max-width: 320px;
+}
+.flagship-copy > p {
+  max-width: 370px;
+}
+.section-title-row > p {
+  max-width: 320px;
+}
+.feature-detail h4,
+.journey-grid h4 {
+  font-size: 13px;
+}
+.feature-detail p {
+  max-width: 340px;
+  font-size: 13px;
+}
+.story-copy > p {
+  max-width: 400px;
+}
+.story-copy .text-link {
+  font-size: 12px;
+}
+.capability-tags > span {
+  font-size: 10px;
+  color: #576e90;
+}
+.development-note,
+.roadmap-note,
+.roadmap-heading,
+.story-footnote {
+  font-size: 10px;
+  color: #657994;
+}
+.roadmap-grid p {
+  font-size: 12px;
+  color: #657994;
+}
+.roadmap-grid h3 {
+  font-size: 18px;
+}
+.why-heading p {
+  font-size: 14px;
+  color: #b0bfd6;
+}
+.reasons-grid p {
+  font-size: 13px;
+  color: #aabdd8;
+}
+.reasons-grid h3 {
+  font-size: 17px;
+}
+.architecture-note {
+  font-size: 10px;
+  color: #a7c5f2;
+}
+.journey-grid p {
+  font-size: 13px;
+}
+.journey-grid h4 {
+  line-height: 1.65;
+}
+.faq-item summary {
+  font-size: 14px;
+}
+.faq-item p {
+  font-size: 13px;
+}
+.contact-copy > p {
+  font-size: 14px;
+  color: #b0c0da;
+}
+.contact-points > span {
+  font-size: 12px;
+  color: #adc5e8;
+}
+.form-heading > span {
+  font-size: 12px;
+  color: #60748f;
+}
+.setup-notice p {
+  font-size: 11px;
+  color: #526e96;
+}
+.form-grid > label {
+  font-size: 12px;
+  color: #52647e;
+}
+.form-grid > label > .optional {
+  font-size: 10px;
+  color: #6c7f99;
+}
+input,
+textarea,
+select {
+  font-size: 13px;
+  min-height: 45px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #71829b;
+}
+.privacy-note {
+  font-size: 10px;
+  color: #667994;
+}
+.privacy-note a {
+  color: #4e6e9c;
+}
+.footer-brand > p,
+.footer-main > div:not(:first-child) > a {
+  font-size: 12px;
+  color: #60738e;
+}
+.footer-main > div > h3 {
+  font-size: 12px;
+  color: #475e7e;
+}
+.footer-signoff,
+.footer-bottom {
+  font-size: 10px;
+  color: #667b98;
+}
+.footer-status {
+  color: #60789c;
+  font-size: 8px;
+}
+.footer-bottom a span {
+  color: #71829c;
+}
+.footer-bottom > div > span {
+  color: #71829c;
+  font-size: 9px;
+}
+.contact-form .field-error {
+  font-size: 10px;
+}
+.form-message {
+  font-size: 12px;
+}
+.order-items button {
+  min-width: 24px;
+  min-height: 24px;
+}
+.period-switch button {
+  min-width: 30px;
+  min-height: 26px;
+}
+.recipe-strip {
+  border: 1px solid #e2eaf6;
+  background: #fff;
+  border-radius: 6px;
+  padding: 13px;
+  margin-top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.recipe-strip > svg {
+  color: #7b94b7;
+}
+.recipe-strip > div {
+  flex: 1;
+}
+.recipe-strip b {
+  display: block;
+  font-size: 9px;
+  font-weight: 550;
+}
+.recipe-strip p {
+  font-size: 7px;
+  color: #7285a1;
+  margin-top: 4px;
+  line-height: 1.6;
+}
+.recipe-strip > span {
+  font-size: 7px;
+  color: #5b7ba8;
+  border: 1px solid #e2eaf6;
+  border-radius: 4px;
+  padding: 6px;
+  background: #f6f9ff;
+}
+@media (max-width: 1099px) {
+  .main-nav > a {
+    font-size: 15px;
+  }
+}
+@media (max-width: 800px) {
+  .hero-description {
+    font-size: 14px;
+  }
+  .vision-heading p,
+  .principles p,
+  .section-title-row > p,
+  .flagship-copy > p,
+  .story-copy > p,
+  .consultation-inner > div > p {
+    font-size: 13px;
+  }
+  .feature-detail p,
+  .reasons-grid p,
+  .journey-grid p,
+  .faq-item p {
+    font-size: 12px;
+  }
+  .feature-detail h4 {
+    font-size: 12px;
+  }
+  .roadmap-grid h3 {
+    font-size: 16px;
+  }
+  .roadmap-grid p {
+    font-size: 11px;
+  }
+  .contact-copy > p {
+    font-size: 13px;
+  }
+  .contact-points > span {
+    font-size: 10px;
+  }
+  .form-grid > label {
+    font-size: 11px;
+  }
+  .footer-main > div:not(:first-child) > a {
+    font-size: 11px;
+  }
+  .recipe-strip {
+    padding: 10px;
+    gap: 8px;
+  }
+  .recipe-strip b {
+    font-size: 8px;
+  }
+  .recipe-strip p {
+    font-size: 6px;
+  }
+  .recipe-strip > span {
+    font-size: 6px;
+    padding: 5px;
+  }
+}
+@media (max-width: 600px) {
+  .main-nav > a {
+    font-size: 14px;
+  }
+  .hero-description {
+    font-size: 13px;
+  }
+  .hero-actions .button {
+    font-size: 11px;
+  }
+  .hero-notes {
+    font-size: 8px;
+  }
+  .vision-heading p,
+  .principles p,
+  .section-title-row > p,
+  .flagship-copy > p,
+  .feature-heading p,
+  .story-copy > p,
+  .consultation-inner > div > p,
+  .faq-layout > div > p,
+  .showcase-heading p {
+    font-size: 13px;
+  }
+  .feature-detail p,
+  .journey-grid p,
+  .faq-item p {
+    font-size: 12px;
+  }
+  .feature-detail h4,
+  .journey-grid h4 {
+    font-size: 12px;
+  }
+  .journey-grid article {
+    min-height: 160px;
+    padding-bottom: 32px;
+  }
+  .reasons-grid h3 {
+    font-size: 15px;
+  }
+  .reasons-grid p {
+    font-size: 12px;
+  }
+  .architecture-note {
+    font-size: 8px;
+  }
+  .contact-copy > p {
+    font-size: 13px;
+  }
+  .contact-points > span {
+    font-size: 11px;
+  }
+  .form-grid > label {
+    font-size: 11px;
+  }
+  input,
+  textarea {
+    font-size: 16px;
+  }
+  select {
+    font-size: 14px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    font-size: 11px;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .contact-form {
+    padding: 25px 21px;
+  }
+  .privacy-note {
+    font-size: 10px;
+  }
+  .faq-item summary {
+    font-size: 13px;
+  }
+  .roadmap-grid h3 {
+    font-size: 16px;
+  }
+  .roadmap-grid p {
+    font-size: 11px;
+  }
+  .roadmap-note {
+    font-size: 9px;
+  }
+  .footer-main > div:last-child > a {
+    font-size: 10px;
+  }
+  .footer-brand > p {
+    font-size: 12px;
+  }
+  .footer-bottom {
+    font-size: 9px;
+  }
+  .footer-bottom a span {
+    font-size: 8px;
+  }
+  .footer-signoff {
+    font-size: 9px;
+  }
+  .story-visual .order-items button {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .recipe-strip {
+    gap: 7px;
+  }
+  .recipe-strip > svg {
+    width: 17px;
+    height: 17px;
+  }
+  .recipe-strip b {
+    font-size: 7px;
+  }
+  .recipe-strip p {
+    font-size: 6px;
+  }
+  .recipe-strip > span {
+    font-size: 5px;
+    padding: 5px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hero-product .metric strong {
+    font-size: 13px;
+    white-space: nowrap;
+    letter-spacing: -0.6px;
+  }
+}
+@media (max-width: 374px) {
+  .hero-product .metric strong {
+    font-size: 12px;
+  }
+}

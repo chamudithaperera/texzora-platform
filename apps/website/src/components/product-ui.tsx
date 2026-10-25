@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -30,6 +30,7 @@ const icons = [
   Users,
 ];
 export function Chart({ monthly = false }: { monthly?: boolean }) {
+  const gradientId = useId();
   return (
     <div className="chart-wrap">
       <div className="chart-y">
@@ -50,13 +51,7 @@ export function Chart({ monthly = false }: { monthly?: boolean }) {
           }
         >
           <defs>
-            <linearGradient
-              id={monthly ? "area-month" : "area-week"}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#3b82f6" stopOpacity=".22" />
               <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
             </linearGradient>
@@ -67,7 +62,7 @@ export function Chart({ monthly = false }: { monthly?: boolean }) {
                 ? "M0 125 C40 125 50 72 90 85S140 130 180 83S230 90 270 62S320 98 360 49S420 69 450 37S550 50 600 5V150H0Z"
                 : "M0 125 C30 124 40 99 65 105S100 120 130 85S170 102 200 69S240 75 270 82S310 54 345 60S390 19 420 36S460 63 490 33S550 42 600 6V150H0Z"
             }
-            fill={`url(#${monthly ? "area-month" : "area-week"})`}
+            fill={`url(#${gradientId})`}
           />
           <path
             d={
