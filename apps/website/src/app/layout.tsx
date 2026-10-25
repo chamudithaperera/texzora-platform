@@ -4,6 +4,7 @@ import { siteConfig } from "@/lib/config";
 import "./globals.css";
 import "./hero.css";
 import "./hero-modules.css";
+import "./solutions-gallery.css";
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-geist",

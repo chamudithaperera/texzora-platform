@@ -13,12 +13,11 @@ import {
   Package,
   ShieldCheck,
   Sparkles,
-  Store,
   TrendingUp,
   Users,
   UtensilsCrossed,
-  Workflow,
 } from "lucide-react";
+import { SolutionsGallery } from "@/components/solutions-gallery";
 import { Hero } from "@/components/hero";
 import { Header } from "@/components/header";
 import {
@@ -126,105 +125,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section solutions-section" id="products">
-          <div className="container">
-            <div className="section-topline" data-reveal>
-              <span className="eyebrow">OUR SOLUTIONS</span>
-              <span className="section-index">
-                02 / PURPOSE IN EVERY PRODUCT
-              </span>
-            </div>
-            <div className="section-title-row" data-reveal>
-              <h2>
-                Purpose-Built Software for
-                <br />
-                <span className="text-soft">Ambitious Businesses.</span>
-              </h2>
-              <p>
-                Different businesses. Distinct challenges.
-                <br />
-                One belief in making work better.
-              </p>
-            </div>
-            <article className="flagship-card" data-reveal>
-              <div className="flagship-copy">
-                <span className="product-label">
-                  <UtensilsCrossed size={14} />
-                  OUR FLAGSHIP · IN DEVELOPMENT
-                </span>
-                <h3>
-                  A better rhythm
-                  <br />
-                  for your restaurant.
-                </h3>
-                <p>
-                  Meet TexZora Restaurant POS. A connected product vision for
-                  everything from the first order to the last table.
-                </p>
-                <div className="capability-tags">
-                  {[
-                    "POS & Billing",
-                    "Menu & Ingredients",
-                    "Kitchen & Tables",
-                    "Inventory & Purchases",
-                    "Staff & Permissions",
-                    "Reports & Analytics",
-                    "Multi-Branch",
-                  ].map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-                <a
-                  className="button"
-                  href={siteConfig.restaurantUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Explore Restaurant POS <ArrowUpRight size={17} />
-                </a>
-                <small className="development-note">
-                  Planned capabilities. Availability to be confirmed.
-                </small>
-              </div>
-              <div className="flagship-visual">
-                <div className="pos-visual-wrap">
-                  <PosPreview compact />
-                </div>
-                <div className="visual-bottom-note">
-                  <span className="status-dot" />
-                  One workspace. Every part of service.
-                </div>
-              </div>
-            </article>
-            <div className="roadmap-heading">
-              <span>THE NEXT POSSIBILITIES</span>
-              <span>A glimpse of our future roadmap.</span>
-            </div>
-            <div className="roadmap-grid">
-              {[
-                [Store, "Retail POS", "For the places we discover."],
-                [LayoutGrid, "Hotel Management", "For the places we stay."],
-                [Workflow, "Gym Management", "For the places we grow."],
-              ].map(([Icon, title, desc]) => {
-                const RoadIcon = Icon as typeof Store;
-                return (
-                  <article key={String(title)} data-reveal>
-                    <div>
-                      <RoadIcon size={23} strokeWidth={1.5} />
-                      <span className="planned-badge">PLANNED</span>
-                    </div>
-                    <h3>{String(title)}</h3>
-                    <p>{String(desc)}</p>
-                  </article>
-                );
-              })}
-            </div>
-            <p className="roadmap-note">
-              Future concepts, thoughtfully considered. No release dates
-              announced.
-            </p>
-          </div>
-        </section>
+        <SolutionsGallery restaurantUrl={siteConfig.restaurantUrl} />
 
         <section className="section feature-section" id="solutions">
           <div className="container">
