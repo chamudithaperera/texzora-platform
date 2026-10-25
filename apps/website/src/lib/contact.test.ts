@@ -32,6 +32,16 @@ test("validates and trims user input; rejects invalid email, phone and product",
       false,
     );
 });
+test("accepts an omitted optional phone and trims email", () => {
+  const parsed = contactSchema.parse({
+    ...input,
+    phone: undefined,
+    email: " alex@example.com ",
+  });
+  assert.equal(parsed.phone, "");
+  assert.equal(parsed.email, "alex@example.com");
+});
+
 test("missing integration never sends or returns success", async () => {
   let called = false;
   const result = await submitContact(input, {}, async () => {

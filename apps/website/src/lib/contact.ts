@@ -6,7 +6,11 @@ export const products = [
 ] as const;
 export const contactSchema = z.object({
   name: z.string().trim().min(2, "Please enter your full name.").max(100),
-  email: z.email("Please enter a valid work email.").max(254),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .pipe(z.email("Please enter a valid work email.")),
   company: z.string().trim().min(2, "Please enter your company name.").max(150),
   phone: z
     .string()
@@ -15,7 +19,9 @@ export const contactSchema = z.object({
     .refine(
       (v) => !v || /^[+\d\s().-]{7,30}$/.test(v),
       "Please enter a valid phone number.",
-    ),
+    )
+    .optional()
+    .default(""),
   product: z.enum(products),
   message: z
     .string()

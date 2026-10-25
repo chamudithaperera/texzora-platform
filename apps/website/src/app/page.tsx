@@ -580,7 +580,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="showcase-section">
+        <section className="showcase-section" id="showcase">
           <div className="container">
             <div className="showcase-heading" data-reveal>
               <span className="eyebrow">ONE CONNECTED PERSPECTIVE</span>
