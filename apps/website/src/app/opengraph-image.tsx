@@ -1,9 +1,15 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 export const alt =
   "TexZora Cloud — Cloud Software That Moves Business Forward.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export default function Image() {
+export default async function Image() {
+  const logo = await readFile(
+    join(process.cwd(), "public/brand/texzora-cloud-wordmark.png"),
+  );
+  const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
   return new ImageResponse(
     <div
       style={{
@@ -21,22 +27,20 @@ export default function Image() {
       <div
         style={{
           display: "flex",
-          fontSize: 38,
-          fontWeight: 700,
-          color: "#2563eb",
+          position: "relative",
+          overflow: "hidden",
+          width: 260,
+          height: 36,
         }}
       >
-        ↑ TexZora{" "}
-        <span
-          style={{
-            fontSize: 19,
-            fontWeight: 400,
-            marginLeft: 12,
-            marginTop: 15,
-          }}
-        >
-          CLOUD
-        </span>
+        {/* ImageResponse renders an inline data URI; next/image is not used inside generated images. */}
+        <img
+          src={logoSrc}
+          alt="TexZora Cloud"
+          width={285}
+          height={95}
+          style={{ position: "absolute", left: -14, top: -30 }}
+        />
       </div>
       <div
         style={{

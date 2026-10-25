@@ -97,9 +97,7 @@ export function Dashboard({ interactive = false }: { interactive?: boolean }) {
       <aside className="dash-sidebar">
         <div className="mini-brand">
           <BrandMark />
-          <b>
-            TexZora<span>Restaurant POS</span>
-          </b>
+          <span className="mini-product-name">Restaurant POS</span>
         </div>
         <div className="workspace-avatar">
           <span>O</span>

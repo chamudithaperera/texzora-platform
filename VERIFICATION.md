@@ -39,11 +39,12 @@ Verified interactions:
 - Mobile menu opens, closes with Escape, closes on link selection, and wraps keyboard focus from the toggle to the final menu link.
 - Section navigation reaches the intended anchors with an offset for the fixed header; no broken internal anchor destinations or empty link targets were found.
 - Menu category filtering shows the correct sample items. Adding/removing a sample drink updates the order; completing a demo order clears it and confirms no payment was taken.
+- Hero Week/Month controls update sample metrics and the revenue chart; checked again against the production server.
 - FAQ permits one answer open at a time.
 - Empty contact submission shows four invalid required fields and a clear error. Valid input while unconfigured reports that details were neither sent nor stored.
 - Browser error log was empty during the checked session.
 
-Representative screenshots are saved locally under the ignored `artifacts/` directory.
+Representative production screenshots are saved locally under the ignored `artifacts/` directory: `texzora-desktop.jpg` and `texzora-mobile.jpg`. The production homepage returned the expected title and canonical URL and rendered without browser errors.
 
 ## Limits and launch prerequisites
 

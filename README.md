@@ -37,7 +37,7 @@ Original white, ice-blue and deep-navy art direction, with broad editorial/story
 
 Menu category filters, sample cart add/remove/complete controls and hero week/month charts are interactive local demonstrations. The sample checkout processes no payment. Mobile navigation supports Escape, focus wrapping, closing on selection and desktop resize. FAQ uses native exclusive `details`. Content remains visible without scroll observers; reduced-motion preferences disable motion.
 
-Replace the abstract symbol in `components/brand.tsx` and the favicon/OG route when final brand assets are available. Set `NEXT_PUBLIC_RESTAURANT_URL` at build time to change external product links. These links point to a future separate product site; this repository does not implement or guarantee that destination's availability.
+The supplied transparent TexZora wordmark is stored unchanged at `public/brand/texzora-cloud-wordmark.png` and displayed by `components/brand.tsx` across the website and product previews. Its canvas padding is hidden in CSS. The Open Graph image uses the same asset; the small favicon retains the abstract cloud mark. Set `NEXT_PUBLIC_RESTAURANT_URL` at build time to change external product links. These links point to a future separate product site; this repository does not implement or guarantee that destination's availability.
 
 ## Contact integration
 
