@@ -47,6 +47,7 @@ const industries = [
 /** Left-side arrivals gather at TexZora; ordered rows carry the flow onward. */
 export function HeroNetwork() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cursorGlowRef = useRef<HTMLDivElement>(null);
   const elapsedRef = useRef(0);
   const [industryIndex, setIndustryIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -82,15 +83,26 @@ export function HeroNetwork() {
     const scene = canvas.parentElement;
     if (!scene) return;
     const hero = canvas.closest<HTMLElement>(".cloud-hero");
+    const cursorGlow = cursorGlowRef.current;
+    if (cursorGlow) cursorGlow.style.opacity = "0";
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const mouse = { x: 0, y: 0, on: false };
     const pointerMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
+      if (event.pointerType === "touch" || paused || motion.matches) return;
       mouse.x = event.clientX;
       mouse.y = event.clientY;
       mouse.on = true;
+      if (hero && cursorGlow) {
+        const bounds = hero.getBoundingClientRect();
+        cursorGlow.style.setProperty("--cursor-x", `${event.clientX - bounds.left}px`);
+        cursorGlow.style.setProperty("--cursor-y", `${event.clientY - bounds.top}px`);
+        cursorGlow.style.opacity = "1";
+      }
     };
-    const pointerLeave = () => { mouse.on = false; };
+    const pointerLeave = () => {
+      mouse.on = false;
+      if (cursorGlow) cursorGlow.style.opacity = "0";
+    };
     hero?.addEventListener("pointermove", pointerMove, { passive: true });
     hero?.addEventListener("pointerleave", pointerLeave);
 
@@ -178,12 +190,6 @@ export function HeroNetwork() {
         const bounds = canvas.getBoundingClientRect();
         cursorX = mouse.x - bounds.left;
         cursorY = mouse.y - bounds.top;
-        const glow = context.createRadialGradient(cursorX, cursorY, 0, cursorX, cursorY, 152);
-        glow.addColorStop(0, "#3b82f629");
-        glow.addColorStop(1, "#3b82f600");
-        context.fillStyle = glow;
-        context.globalAlpha = 1;
-        context.fillRect(cursorX - 152, cursorY - 152, 304, 304);
       }
       const centerY = topPadding + sceneHeight * 0.61;
       const gateX = sceneLeft + sceneWidth * 0.42;
@@ -288,6 +294,7 @@ export function HeroNetwork() {
       animation = requestAnimationFrame(tick);
     };
     const resume = () => {
+      if (motion.matches) pointerLeave();
       if (
         visible &&
         !document.hidden &&
@@ -319,11 +326,13 @@ export function HeroNetwork() {
       motion.removeEventListener("change", resume);
       hero?.removeEventListener("pointermove", pointerMove);
       hero?.removeEventListener("pointerleave", pointerLeave);
+      if (cursorGlow) cursorGlow.style.opacity = "0";
     };
   }, [paused]);
 
   return (
     <>
+      <div className="hero-cursor-glow" ref={cursorGlowRef} aria-hidden="true" />
       <div className="cloud-network flow-network">
         <span className="network-swipe-hint" aria-hidden="true">
           FOLLOW THE PIXELS <span>SWIPE TO EXPLORE →</span>

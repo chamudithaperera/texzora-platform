@@ -6,7 +6,6 @@ import { useState, type CSSProperties } from "react";
 const modules = [
   {
     name: "POS & Billing", href: "#fast-billing",
-    detail: "From the first tap to a smoother checkout.",
     pixels: [
       "00111111111111100", "00100000000000100", "00101111111010100",
       "00100000000000100", "00101111111010100", "00100000000000100",
@@ -17,7 +16,6 @@ const modules = [
   },
   {
     name: "Retail & Shops", href: "#products",
-    detail: "A future solution for shops and everyday retail. Planned.",
     pixels: [
       "00011111111111000", "00100000000000100", "01011111111111010",
       "01010101010101010", "01111111111111110", "00100000000000100",
@@ -28,7 +26,6 @@ const modules = [
   },
   {
     name: "Staff Management", href: "#staff-access",
-    detail: "Bring people, roles and workspace access together.",
     pixels: [
       "00000001110000000", "00000010001000000", "00110010001001100",
       "01001010001010010", "01001001110010010", "00110000000001100",
@@ -39,7 +36,6 @@ const modules = [
   },
   {
     name: "Inventory & Purchasing", href: "#ingredient-inventory",
-    detail: "Connect ingredient stock, purchases and low-stock planning.",
     pixels: [
       "00000001110000000", "00000110001100000", "00011000000011000",
       "01100000000000110", "01011000000011010", "01000110001100010",
@@ -50,7 +46,6 @@ const modules = [
   },
   {
     name: "Reports & Analytics", href: "#business-insights",
-    detail: "Turn everyday activity into a more useful perspective.",
     pixels: [
       "00000000000000110", "01000000000111010", "01000000111000010",
       "01000011000000000", "01001100000000000", "01110000000001100",
@@ -85,7 +80,6 @@ export function HeroModules({ activeIndex, paused }: { activeIndex: number; paus
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const selected = (hoverIndex ?? focusIndex ?? activeIndex) % modules.length;
-  const active = modules[selected];
   return (
     <div className="network-modules module-system" data-paused={paused}>
       <h2 className="sr-only">TexZora software capabilities</h2>
@@ -101,13 +95,7 @@ export function HeroModules({ activeIndex, paused }: { activeIndex: number; paus
           </li>
         ))}
       </ol>
-      <div className="module-focus-caption" aria-live="off">
-        <span className="module-caption-index">0{selected + 1}<span> / 0{modules.length}</span></span>
-        <div className="module-caption-copy" key={selected}>
-          <strong>{active.name}</strong>
-          <p>{active.detail}</p>
-        </div>
-      </div>
+
     </div>
   );
 }

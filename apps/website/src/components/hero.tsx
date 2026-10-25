@@ -35,6 +35,10 @@ export function Hero() {
         </div>
       </div>
       <HeroNetwork />
+      <a className="hero-scroll-cue" href="#vision" aria-label="Scroll to our vision">
+        <span className="hero-scroll-mouse" aria-hidden="true"><span className="hero-scroll-wheel" /></span>
+        <span aria-hidden="true">SCROLL</span>
+      </a>
     </section>
   );
 }
