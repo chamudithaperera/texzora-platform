@@ -131,27 +131,75 @@
   .module-system.network-modules { height: 112px; }
   .module-pixel-link h3 { font-size: 11px; }
 }
+/* Compact screens use the available width instead of a cropped desktop stage. */
 @media (max-width: 1199px) {
-  .network-viewport {
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-    scrollbar-color: #3564a8 #071020;
+  .cloud-network {
+    height: 430px;
+    min-height: 430px;
+    margin-top: 24px;
   }
-  .network-stage { min-width: 1240px; }
-  .network-swipe-hint {
-    display: flex;
-    justify-content: space-between;
-    margin: 0 24px;
-    color: #9eb8df;
-    font-size: 7px;
-    letter-spacing: 0.7px;
-    font-family: var(--font-geist-mono), monospace;
+  .network-viewport { overflow: visible; }
+  .network-stage { min-width: 0; }
+  .network-industry {
+    top: 12px;
+    left: 0;
+    width: 100%;
+    min-height: 120px;
+    padding-top: 0;
   }
-  .network-swipe-hint > span { color: #7199d4; }
-  .module-pixel-link h3 { font-size: 9px; }
+  .industry-cycle strong { min-height: 48px; font-size: 23px; }
+  .network-industry small { margin-top: 7px; }
+  .industry-progress { margin-top: 10px; }
+  .network-company {
+    top: 159px;
+    left: 0;
+    transform: none;
+    font-size: 9px;
+  }
+  .network-gateway { left: 0; top: 205px; height: 80px; }
+  .network-beam { top: 245px; left: 0; height: 80px; }
+  .module-system.network-modules {
+    top: 205px;
+    left: 12px;
+    right: 0;
+    height: 120px;
+    transform: none;
+  }
+  .module-rail { gap: 8px; }
+  .module-pixel-link { flex-direction: column; justify-content: flex-start; gap: 8px; }
+  .module-pixel-art { order: -1; height: 80px; max-height: 80px; }
+  .module-pixel-link h3,
+  .module-node:nth-child(even) h3 {
+    position: static;
+    transform: none;
+    white-space: normal;
+    text-align: center;
+    font-size: 10px;
+    line-height: 1.45;
+    letter-spacing: -0.15px;
+  }
+  .pixel-corner-start { top: 0; }
+  .pixel-corner-end { bottom: 34px; }
+  .network-disclaimer { right: 0; bottom: 24px; font-size: 6px; letter-spacing: 0.5px; }
 }
-@media (max-width: 767px) {
-  .cloud-network { height: 420px; min-height: 420px; }
+@media (max-width: 600px) {
+  .cloud-network { height: 535px; min-height: 535px; margin-top: 28px; }
+  .network-company { top: 158px; }
+  .network-gateway { top: 195px; height: 70px; }
+  .network-beam { top: 300px; height: 220px; }
+  .module-system.network-modules { top: 195px; left: 10px; height: 250px; }
+  .module-rail {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 112px);
+    gap: 22px 6px;
+  }
+  .module-node { grid-column: span 2; }
+  .module-node:nth-child(4) { grid-column: 2 / span 2; }
+  .module-node:nth-child(5) { grid-column: 4 / span 2; }
+  .module-pixel-art { height: 70px; max-height: 70px; }
+  .module-pixel-link h3,
+  .module-node:nth-child(even) h3 { font-size: 9px; }
+  .pixel-corner-end { bottom: 34px; }
+  .network-disclaimer { display: none; }
+  .network-motion-control { left: 20px; bottom: 20px; }
 }

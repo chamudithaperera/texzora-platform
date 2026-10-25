@@ -133,7 +133,9 @@ export function HeroNetwork() {
       topPadding = 0,
       sceneHeight = 0,
       sceneWidth = 0,
-      sceneLeft = 0;
+      sceneLeft = 0,
+      compact = false;
+    let streamRows: number[] = [];
     let animation = 0,
       previous = 0,
       elapsed = elapsedRef.current,
@@ -191,12 +193,13 @@ export function HeroNetwork() {
         cursorX = mouse.x - bounds.left;
         cursorY = mouse.y - bounds.top;
       }
-      const centerY = topPadding + sceneHeight * 0.61;
-      const gateX = sceneLeft + sceneWidth * 0.42;
-      const stageX = sceneLeft + sceneWidth * 0.46;
-      const endX = sceneLeft + sceneWidth - 36;
-      const tileWidth = (endX - stageX) / HERO_MODULE_COUNT;
-      const step = Math.max(6.5, Math.min(8, tileWidth / 21));
+      const centerY = streamRows[0] ?? topPadding + sceneHeight * 0.61;
+      const gateX = sceneLeft + (compact ? 0 : sceneWidth * 0.42);
+      const stageX = sceneLeft + (compact ? 12 : sceneWidth * 0.46);
+      const endX = sceneLeft + sceneWidth - (compact ? 0 : 36);
+      const tileWidth = (endX - stageX) / (compact && sceneWidth < 560 ? 3 : HERO_MODULE_COUNT);
+      const step = compact ? Math.max(4, Math.min(6, tileWidth / 21)) : Math.max(6.5, Math.min(8, tileWidth / 21));
+      const pixelScale = compact ? 0.65 : 1;
       const laneStep = step;
       const drift = (flowTime * 0.022) % step;
       const passedColumns = Math.floor((flowTime * 0.022) / step);
@@ -206,6 +209,7 @@ export function HeroNetwork() {
 
       // Left-side arrivals narrow into the company gateway.
       for (const point of arrivals) {
+        if (compact && point.phase > 0.5) continue;
         const progress = (point.phase + flowTime * 0.000045 * point.speed) % 1;
         const x = -90 + progress * (gateX + 104);
         const convergence = Math.pow(
@@ -220,30 +224,32 @@ export function HeroNetwork() {
           point.lane * laneStep +
           convergence * (point.spread * sceneHeight * 0.94 + wave);
         const fade = Math.min(1, Math.max(0, (gateX + 16 - x) / 32));
-        drawParticle(x, y, point.size, point.blue, (0.38 + (1 - convergence) * 0.4) * fade, point, seconds, dt);
+        drawParticle(x, y, point.size * pixelScale, point.blue, (0.38 + (1 - convergence) * 0.4) * fade, point, seconds, dt);
       }
 
       // One shared phase keeps every row aligned in a continuous moving grid.
       // Wrap the phase by one cell, rather than wrapping individual particles.
       const columns = Math.ceil((width - gateX) / step) + 2;
-      for (let row = -5; row <= 5; row++) {
-        for (let column = 0; column < columns; column++) {
-          const x = gateX - step + column * step + drift;
-          if (x < gateX || x > width) continue;
-          const y = centerY + row * laneStep;
-          const pulse = Math.exp(-Math.pow((x - pulseX) / 85, 2));
-          const edgeFade = 1 - Math.abs(row) * 0.045;
-          const particleSeed = (column - passedColumns) * 31 + row * 53;
-          const variation = noise(particleSeed);
-          const key = `${row}:${column - passedColumns}`;
-          let particle = streamParticles.get(key);
-          if (!particle) {
-            particle = { ox: 0, oy: 0, hot: 0, ring: 6 + noise(particleSeed + 203) * 40, seed: variation * Math.PI * 2, frame };
-            streamParticles.set(key, particle);
+      for (const [rowIndex, rowCenter] of streamRows.entries()) {
+        for (let row = -5; row <= 5; row++) {
+          for (let column = 0; column < columns; column++) {
+            const x = gateX - step + column * step + drift;
+            if (x < gateX || x > width) continue;
+            const y = rowCenter + row * laneStep;
+            const pulse = Math.exp(-Math.pow((x - pulseX) / 85, 2));
+            const edgeFade = 1 - Math.abs(row) * 0.045;
+            const particleSeed = (column - passedColumns) * 31 + row * 53;
+            const variation = noise(particleSeed);
+            const key = `${rowIndex}:${row}:${column - passedColumns}`;
+            let particle = streamParticles.get(key);
+            if (!particle) {
+              particle = { ox: 0, oy: 0, hot: 0, ring: 6 + noise(particleSeed + 203) * 40, seed: variation * Math.PI * 2, frame };
+              streamParticles.set(key, particle);
+            }
+            particle.frame = frame;
+            const size = (2.6 + noise(particleSeed + 36) * 1.1) * pixelScale;
+            drawParticle(x, y, size, variation > 0.55, (0.12 + variation * 0.08 + pulse * 0.3) * edgeFade, particle, seconds, dt);
           }
-          particle.frame = frame;
-          const size = 2.6 + noise(particleSeed + 36) * 1.1;
-          drawParticle(x, y, size, variation > 0.55, (0.12 + variation * 0.08 + pulse * 0.3) * edgeFade, particle, seconds, dt);
         }
       }
       for (const [key, particle] of streamParticles) {
@@ -268,6 +274,14 @@ export function HeroNetwork() {
       sceneWidth = sceneBounds.width;
       sceneLeft = sceneBounds.left - bounds.left;
       topPadding = sceneBounds.top - bounds.top;
+      compact = window.matchMedia("(max-width: 1199px)").matches;
+      streamRows = [];
+      for (const glyph of scene.querySelectorAll<SVGElement>(".module-pixel-art")) {
+        const glyphBounds = glyph.getBoundingClientRect();
+        const y = glyphBounds.top + glyphBounds.height / 2 - bounds.top;
+        if (!streamRows.some((rowY) => Math.abs(rowY - y) < 2)) streamRows.push(y);
+      }
+      if (!streamRows.length) streamRows = [topPadding + sceneHeight * 0.61];
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
@@ -334,14 +348,10 @@ export function HeroNetwork() {
     <>
       <div className="hero-cursor-glow" ref={cursorGlowRef} aria-hidden="true" />
       <div className="cloud-network flow-network">
-        <span className="network-swipe-hint" aria-hidden="true">
-          FOLLOW THE PIXELS <span>SWIPE TO EXPLORE →</span>
-        </span>
         <div
           className="network-viewport"
-          tabIndex={0}
           role="region"
-          aria-label="Animated product flow. On small screens, scroll horizontally to follow all five items."
+          aria-label="Animated product flow connecting five software capabilities."
         >
           <div className="container network-content">
             <div
