@@ -2,7 +2,9 @@
   "name": "texzora-platform",
   "version": "0.1.0",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace=@texzora/website",
     "build": "npm run build --workspace=@texzora/website",
@@ -11,5 +13,7 @@
     "typecheck": "npm run typecheck --workspace=@texzora/website",
     "test": "npm run test --workspace=@texzora/website"
   },
-  "engines": { "node": ">=22.0.0" }
+  "engines": {
+    "node": ">=22.0.0"
+  }
 }

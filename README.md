@@ -43,14 +43,14 @@ Replace the abstract symbol in `components/brand.tsx` and the favicon/OG route w
 
 Set in `apps/website/.env.local` locally, or your hosting environment:
 
-| Variable | Purpose |
-| --- | --- |
-| `RESEND_API_KEY` | Server-only Resend sending key. |
-| `CONTACT_FROM_EMAIL` | Sender on your verified Resend domain, e.g. `TexZora <website@your-verified-domain>`. |
-| `CONTACT_TO_EMAIL` | Company inbox receiving enquiries. |
-| `CONTACT_ALLOWED_ORIGIN` | Public origin, e.g. `https://texzora.cloud`, without a trailing slash. Leave unset for localhost. |
-| `TRUST_PROXY` | `true` only behind infrastructure that overwrites forwarding headers. |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional shared rate limiter for serverless/multiple instances. |
+| Variable                                              | Purpose                                                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `RESEND_API_KEY`                                      | Server-only Resend sending key.                                                                   |
+| `CONTACT_FROM_EMAIL`                                  | Sender on your verified Resend domain, e.g. `TexZora <website@your-verified-domain>`.             |
+| `CONTACT_TO_EMAIL`                                    | Company inbox receiving enquiries.                                                                |
+| `CONTACT_ALLOWED_ORIGIN`                              | Public origin, e.g. `https://texzora.cloud`, without a trailing slash. Leave unset for localhost. |
+| `TRUST_PROXY`                                         | `true` only behind infrastructure that overwrites forwarding headers.                             |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional shared rate limiter for serverless/multiple instances.                                   |
 
 The homepage checks configuration during static generation. **Rebuild/redeploy after changing the delivery variables** so the visible form setup state updates. Secrets remain server-only. `NEXT_PUBLIC_RESTAURANT_URL` is the only public environment value.
 
