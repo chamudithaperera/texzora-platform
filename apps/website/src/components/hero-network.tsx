@@ -15,32 +15,46 @@ type CursorParticle = {
 
 const industries = [
   {
-    eyebrow: "YOUR FIRST CHAPTER",
-    first: "Restaurants &",
-    second: "Cafés",
-    detail: "From the first order to the last table.",
-    status: "FLAGSHIP · IN DEVELOPMENT",
+    eyebrow: "OUR FIRST PRODUCT",
+    first: "Restaurant",
+    second: "POS",
+    detail: "Orders, service and daily operations.",
+    status: "IN DEVELOPMENT",
   },
   {
-    eyebrow: "OUR FUTURE ROADMAP",
-    first: "Retail &",
-    second: "Stores",
-    detail: "A clearer rhythm for the everyday rush.",
-    status: "PLANNED SOLUTION",
+    eyebrow: "THE TEXZORA PRODUCT FAMILY",
+    first: "HR",
+    second: "Management",
+    detail: "Software for people and workplaces.",
+    status: "PLACEHOLDER CONCEPT",
   },
   {
-    eyebrow: "OUR FUTURE ROADMAP",
-    first: "Hotels &",
-    second: "Hospitality",
-    detail: "Thoughtful software for thoughtful stays.",
-    status: "PLANNED SOLUTION",
+    eyebrow: "THE TEXZORA PRODUCT FAMILY",
+    first: "Retail",
+    second: "POS",
+    detail: "Software for shops and everyday sales.",
+    status: "PLACEHOLDER CONCEPT",
   },
   {
-    eyebrow: "OUR FUTURE ROADMAP",
-    first: "Gyms &",
-    second: "Studios",
-    detail: "Room for your next stage of growth.",
-    status: "PLANNED SOLUTION",
+    eyebrow: "THE TEXZORA PRODUCT FAMILY",
+    first: "Hotel",
+    second: "Management",
+    detail: "A system for hospitality operations.",
+    status: "PLACEHOLDER CONCEPT",
+  },
+  {
+    eyebrow: "THE TEXZORA PRODUCT FAMILY",
+    first: "Gym",
+    second: "Management",
+    detail: "A system for fitness businesses.",
+    status: "PLACEHOLDER CONCEPT",
+  },
+  {
+    eyebrow: "THE TEXZORA PRODUCT FAMILY",
+    first: "Inventory",
+    second: "Management",
+    detail: "A system for stock and purchasing.",
+    status: "PLACEHOLDER CONCEPT",
   },
 ];
 
@@ -357,7 +371,7 @@ export function HeroNetwork() {
             <div
               className="network-stage"
               role="group"
-              aria-label="Pixels from the left gather into an ordered flow through five interactive pixel icons. Business labels rotate between Restaurant POS in development and planned Retail, Hotel and Gym solutions."
+              aria-label="Pixels from the left gather into an ordered flow through five interactive pixel icons. Product names rotate through Restaurant POS in development and placeholder concepts for HR, retail, hotel, gym and inventory systems."
             >
               <div className="network-grid" aria-hidden="true" />
               <canvas

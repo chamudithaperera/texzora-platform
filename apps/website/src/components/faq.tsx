@@ -1,7 +1,7 @@
 const faqs = [
   [
     "What is TexZora Cloud?",
-    "TexZora is a technology brand developing cloud-based software to simplify business operations. This is our corporate home, where you can explore our vision and the solutions we’re building.",
+    "TexZora Cloud is a software platform creating POS, HR and other cloud business systems. This website introduces the TexZora product family, starting with Restaurant POS.",
   ],
   [
     "What types of businesses can use TexZora?",
@@ -21,7 +21,7 @@ const faqs = [
   ],
   [
     "Will TexZora offer other business solutions?",
-    "That’s the vision. Retail POS, Hotel Management and Gym Management are planned areas of exploration. They are not currently released, and we haven’t announced launch dates.",
+    "Yes. TexZora’s vision covers POS, HR and other business software. Restaurant POS is our first product in development. The other systems displayed in Our Solutions are placeholders, with their scope and availability still to be defined.",
   ],
 ];
 export function Faq() {

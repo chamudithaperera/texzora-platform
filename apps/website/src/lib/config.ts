@@ -5,5 +5,5 @@ export const siteConfig = {
     process.env.NEXT_PUBLIC_RESTAURANT_URL ||
     "https://restaurantpos.texzora.cloud",
   description:
-    "Cloud software that moves business forward. Meet TexZora, a growing family of thoughtful business solutions, starting with Restaurant POS.",
+    "TexZora Cloud creates POS, HR and other business software systems. Explore our product family, starting with Restaurant POS.",
 };
