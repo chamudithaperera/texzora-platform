@@ -7,3 +7,7 @@ out/
 .DS_Store
 .vercel/
 artifacts/
+
+# Java build output and local development state
+**/target/
+.local/

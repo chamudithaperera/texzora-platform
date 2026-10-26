@@ -10,8 +10,8 @@ import org.springframework.security.web.context.*;
 public class SecurityConfig {
  @Bean PasswordEncoder encoder(){return new BCryptPasswordEncoder(12);}
  @Bean SecurityContextRepository contexts(){return new HttpSessionSecurityContextRepository();}
- @Bean SecurityFilterChain security(HttpSecurity http,SecurityContextRepository contexts)throws Exception {
-  return http.authorizeHttpRequests(a->a.requestMatchers("/api/public/**","/api/auth/csrf","/api/auth/login","/api/auth/mfa","/api/auth/recover","/api/auth/reset","/api/auth/activate","/api/health").permitAll().requestMatchers("/api/admin/**","/api/auth/me").hasAnyRole("SUPER_ADMIN","SUPPORT").anyRequest().denyAll())
+ @Bean SecurityFilterChain security(HttpSecurity http,SecurityContextRepository contexts, AdminIdentityRepository admins)throws Exception {
+  return http.addFilterBefore(new ActiveAdminFilter(admins), org.springframework.security.web.access.intercept.AuthorizationFilter.class).authorizeHttpRequests(a->a.requestMatchers("/api/public/**","/api/auth/csrf","/api/auth/login","/api/auth/mfa","/api/auth/recover","/api/auth/reset","/api/auth/activate","/api/health").permitAll().requestMatchers("/api/admin/**","/api/auth/me").hasAnyRole("SUPER_ADMIN","SUPPORT").anyRequest().denyAll())
    .securityContext(c->c.securityContextRepository(contexts))
    .csrf(c->c.ignoringRequestMatchers("/api/public/leads"))
    .formLogin(f->f.disable()).httpBasic(b->b.disable())
