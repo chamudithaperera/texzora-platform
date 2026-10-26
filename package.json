@@ -15,7 +15,8 @@
     "test": "npm run test --workspace=@texzora/website",
     "dev:restaurant": "npm run dev -w @texzora/restaurant-website",
     "dev:admin": "npm run dev -w @texzora/admin",
-    "test:backend": "mvn -f services/platform/pom.xml test"
+    "test:backend": "mvn -f services/platform/pom.xml test",
+    "dev:pos": "npm run dev -w @texzora/restaurant-pos"
   },
   "engines": {
     "node": ">=22.0.0"
