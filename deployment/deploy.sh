@@ -24,6 +24,13 @@ if [[ -n $("${compose[@]}" ps --all -q db) ]]; then
   bash deployment/backup.sh
 fi
 "${compose[@]}" up -d --wait --wait-timeout 360
+# Apply routing updates only when the Texzora HTTPS proxy is already enabled.
+# Validate without published ports before changing the running proxy.
+if [[ -n $("${compose[@]}" --profile https ps -q proxy) ]]; then
+  "${compose[@]}" --profile https run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  "${compose[@]}" --profile https up -d --no-deps proxy
+  "${compose[@]}" --profile https exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+fi
 # HTTP checks exercise host port mappings and both frontend API rewrites.
 for url in http://127.0.0.1:3100/ http://127.0.0.1:3101/ http://127.0.0.1:3102/ http://127.0.0.1:3103/ http://127.0.0.1:3101/api/public/plans http://127.0.0.1:3102/api/health; do
   curl --fail --silent --show-error --max-time 30 "$url" >/dev/null

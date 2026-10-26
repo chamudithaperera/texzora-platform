@@ -130,7 +130,7 @@ services:
     profiles: [https]
     image: caddy:2-alpine
     mem_limit: 128m
-    networks: [edge]
+    networks: [default, edge]
     ports:
       - "80:80"
       - "443:443"

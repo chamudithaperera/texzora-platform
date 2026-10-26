@@ -24,8 +24,12 @@ if 'compose' in args:
     if 'pull' in args and mode == 'pull-failure':
         sys.exit(1)
     if 'ps' in args and '--all' in args:
-        if mode in ('backup-failure', 'success'):
+        if mode in ('backup-failure', 'success', 'proxy-success', 'proxy-validation-failure'):
             print('texzora-db')
+    if 'ps' in args and 'proxy' in args and mode in ('proxy-success', 'proxy-validation-failure'):
+        print('texzora-proxy')
+    if 'caddy' in args and 'validate' in args and mode == 'proxy-validation-failure':
+        sys.exit(1)
     if 'pg_dump' in args:
         if mode == 'backup-failure':
             sys.exit(1)
@@ -125,6 +129,22 @@ class DeploymentBoundaries(unittest.TestCase):
         self.assertLess(dump_at, up_at)
         self.assertEqual(release, SHA)
         self.assertEqual((dumps, partials), (1, 0))
+
+    def test_existing_proxy_is_validated_then_reloaded(self):
+        result, calls, release, _, _ = self.run_scenario('proxy-success')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        validate = next(i for i, c in enumerate(calls) if 'caddy' in c and 'validate' in c)
+        proxy_up = next(i for i, c in enumerate(calls) if 'up' in c and 'proxy' in c)
+        reload = next(i for i, c in enumerate(calls) if 'caddy' in c and 'reload' in c)
+        self.assertLess(validate, proxy_up)
+        self.assertLess(proxy_up, reload)
+        self.assertEqual(release, SHA)
+
+    def test_invalid_proxy_config_does_not_recreate_proxy_or_mark_release(self):
+        result, calls, release, _, _ = self.run_scenario('proxy-validation-failure')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any('proxy' in c and ('up' in c or 'reload' in c) for c in calls))
+        self.assertIsNone(release)
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

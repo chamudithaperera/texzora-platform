@@ -831,4 +831,20 @@ class PlatformIntegrationTest {
       return null;
     });
   }
+
+  @Test
+  void tlsPermissionRequiresExactReservedProvisionedRestaurant() throws Exception {
+    provisionOwner("testrest");
+    mvc.perform(get("/api/public/pos/tls-authorization").param("domain","testrest.restaurantpos.texzora.cloud"))
+        .andExpect(status().isOk());
+    for (String host : List.of("restaurantpos.texzora.cloud", "unknown.restaurantpos.texzora.cloud", "testrest.restaurantpos.texzora.cloud.evil.test", "deep.testrest.restaurantpos.texzora.cloud", "*.restaurantpos.texzora.cloud", "127.0.0.1", "")) {
+      mvc.perform(get("/api/public/pos/tls-authorization").param("domain",host)).andExpect(status().isForbidden());
+    }
+    var tenant=tenants.findAll().get(0);tenant.status="SUSPENDED";tenant=tenants.save(tenant);
+    mvc.perform(get("/api/public/pos/tls-authorization").param("domain","testrest.restaurantpos.texzora.cloud"))
+        .andExpect(status().isOk());
+    tenant.status="ARCHIVED";tenants.save(tenant);
+    mvc.perform(get("/api/public/pos/tls-authorization").param("domain","testrest.restaurantpos.texzora.cloud"))
+        .andExpect(status().isForbidden());
+  }
 }
