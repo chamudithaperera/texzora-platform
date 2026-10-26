@@ -24,11 +24,13 @@ if 'compose' in args:
     if 'pull' in args and mode == 'pull-failure':
         sys.exit(1)
     if 'ps' in args and '--all' in args:
-        if mode in ('backup-failure', 'success', 'proxy-success', 'proxy-validation-failure', 'role-failure'):
+        if mode in ('backup-failure', 'success', 'proxy-success', 'proxy-validation-failure', 'role-failure', 'migration-failure'):
             print('texzora-db')
     if 'ps' in args and 'proxy' in args and mode in ('proxy-success', 'proxy-validation-failure'):
         print('texzora-proxy')
     if 'caddy' in args and 'validate' in args and mode == 'proxy-validation-failure':
+        sys.exit(1)
+    if 'migrate' in args and mode == 'migration-failure':
         sys.exit(1)
     if 'psql' in args and mode == 'role-failure':
         sys.exit(1)
@@ -136,6 +138,13 @@ class DeploymentBoundaries(unittest.TestCase):
         result, calls, release, _, _ = self.run_scenario('role-failure')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('role provisioning failed', result.stderr)
+        self.assertFalse(any('up' in c and '--wait-timeout' in c for c in calls))
+        self.assertIsNone(release)
+
+    def test_migration_failure_preserves_running_application_release(self):
+        result, calls, release, _, _ = self.run_scenario('migration-failure')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(any('migrate' in c for c in calls))
         self.assertFalse(any('up' in c and '--wait-timeout' in c for c in calls))
         self.assertIsNone(release)
 

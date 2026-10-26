@@ -14,6 +14,18 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  migrate:
+    profiles: [migration]
+    build:
+      context: services/platform
+    command: ["--migrate-only"]
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/texzora
+      DATABASE_USER: texzora
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
   api:
     profiles: [apps]
     build:
@@ -22,8 +34,7 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/texzora
       DATABASE_USER: texzora_runtime
       DATABASE_PASSWORD: ${DATABASE_RUNTIME_PASSWORD:-not-provisioned}
-      DATABASE_MIGRATION_USER: texzora
-      DATABASE_MIGRATION_PASSWORD: ${DATABASE_PASSWORD}
+      SPRING_FLYWAY_ENABLED: "false"
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a base64-encoded 32-byte ENCRYPTION_KEY}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       POS_DOMAIN: ${POS_DOMAIN:-restaurantpos.texzora.cloud}

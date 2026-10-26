@@ -23,7 +23,7 @@ The browser API is `/<slug>/api/v1/pos/<endpoint>`; the allowlisted POS proxy fo
 | GET | `me` | Recheck immutable tenant ID, active membership, lifecycle and subscription |
 | POST | `auth/logout` | Verify tenant-bound membership and invalidate this session |
 
-The exact configured product Host is required. Caller tenant headers are rejected; forwarding headers never select a tenant. Existing unique `tenant.slug` resolves the tenant. Historical hostname reservations remain intact but are no longer created or used to grant access. Tenant IDs, owner identities/passwords, memberships, plans, subscriptions and business records are preserved. No database migration or token rewrite is required.
+The exact configured product Host is required. Caller tenant headers are rejected; forwarding headers never select a tenant. Existing unique `tenant.slug` resolves the tenant. Historical hostname reservations remain intact but are no longer created or used to grant access. Tenant IDs, owner identities/passwords, memberships, plans, subscriptions and business records are preserved. The routing change preserves all existing records/tokens; the sales tables are added separately in V5.
 
 Each restaurant uses `TEXZORA_POS_<slug>` with Path `/<slug>`, HttpOnly, SameSite=Lax and Secure in production. Only its selected cookie is translated to the private Spring session. Admin cookies and old POS cookie names are never forwarded. Cookie paths are browser scoping, not authorization: replayed cookies still fail backend tenant checks. These routes share a browser origin, so future tenant-provided content must never be served as executable HTML/JavaScript.
 
@@ -35,21 +35,53 @@ Configure Spring and POS with `POS_DOMAIN=restaurantpos.localhost`; set `POS_PUB
 
 Compose supplies `POS_INTERNAL_URL=http://pos:3003` to marketing. POS uses `API_INTERNAL_URL=http://api:8080`. Production retains `POS_DOMAIN=restaurantpos.texzora.cloud`, `POS_PUBLIC_PROTOCOL=https` and secure cookies. Caddy serves the three existing base domains; Nginx examples follow the same model. Main pushes run checks, build immutable images, back up the database and deploy only Texzora. Unrelated applications are not restarted or reconfigured.
 
+## Counter / takeaway sales POS
+
+Successful login and an existing authenticated session open `/<slug>/pos` directly. Activation still creates no authenticated session and returns to `/<slug>`; its success notice is displayed only before login. Owners see Sell, Menu, Sales History and Settings. New restaurants have an empty menu, not demo products or transactions.
+
+Owners manage versioned categories/items, availability and archival. The menu is shared by existing restaurant branches. Currency is LKR. Prices exclude tax and service charge, both initially zero and configurable from 0–100%. Both are calculated separately on the item subtotal using decimal half-up rounding to two places. Quantities are whole numbers from 1–999; a sale has at most 100 distinct items and a positive total. Cash must cover the total; the server calculates change.
+
+The browser stores branch-specific draft carts and any unresolved checkout request/key in session storage. Switching branch requires confirmation to clear the current cart. Refresh retains the cart and selected branch. Offline carts remain visible in an already-open POS, but server access and posting require a connection. Signing out clears this restaurant’s drafts. A pending payment blocks cart/branch changes and sign-out until the same key is safely resolved; expired sessions can sign in again and recover it.
+
+### Sales API
+
+All routes below extend `/api/v1/pos/{slug}` and are exposed only through the tenant POS allowlist. Protected operations revalidate owner membership, subscription and branch ownership; mutations require CSRF and same-origin requests.
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET | `menu` | Categories and items, including archived records for management |
+| POST / PUT | `menu/categories` / `menu/categories/{id}` | Create or version-checked update/archive |
+| POST / PUT | `menu/items` / `menu/items/{id}` | Create or version-checked update/archive |
+| GET / PUT | `settings` | Read/update charge rates with a version |
+| POST | `branches/{branchId}/quotes` | `{lines:[{itemId,quantity,version}],settingsVersion}`; authoritative totals |
+| POST | `branches/{branchId}/sales` | `{quote,expectedTotal,tendered}` plus UUID `Idempotency-Key` |
+| GET | `branches/{branchId}/sales?page=0` | Twenty completed sales per page |
+| GET | `branches/{branchId}/sales/by-key/{key}` | Recover a completed attempt without charging again |
+| GET | `branches/{branchId}/sales/{saleId}` | Immutable receipt snapshot |
+
+Money responses use decimal strings. Stale prices, settings, unavailable items and mismatched retry contents return 409 without a new payment. Validation/insufficient cash returns 400, missing/out-of-scope resources 404, invalid sessions 401 and denied/suspended access 403. Identical successful retries return the original receipt even if the menu has since changed. After an uncertain network error, retry the same saved request/key; never create a fresh key to guess whether cash was recorded.
+
+Flyway V5 adds tenant-scoped settings, categories, items, receipt counters, sales, lines and cash payments. A transaction locks branch receipt numbering and menu/settings versions, creates the complete sale/payment/snapshot, advances numbering and audits the sale atomically. Sales, lines and payments have no runtime UPDATE/DELETE privileges. Receipts retain restaurant/branch/cashier/price/rate snapshots; later edits do not change past receipts. Browser Print / Save PDF is included; automatic hardware printing is not.
+
+### Restricted database runtime
+
+Production runs `texzora_runtime`, a non-owner role with neither superuser nor RLS-bypass privileges. New POS tables enforce and force RLS using transaction-local `texzora.tenant_id`; every service transaction establishes it from the authenticated tenant. Pool reuse must clear the context. Legacy platform/auth/session tables retain the grants needed for existing behavior.
+
+`deployment/provision-runtime.py` privately generates/preserves `DATABASE_RUNTIME_PASSWORD`, provisions this login and atomically updates the private `.env`. The deployment then runs the API image once with `--migrate-only` as a separate migration service, using the existing database owner. The running API has Flyway disabled and receives only runtime credentials; migration-owner credentials are not in its container. Role or migration failure stops deployment before replacing the application. Database backup precedes both steps. Initial local Compose setup uses the same sequence: start `db`, run `python3 deployment/provision-runtime.py .env compose.yml texzora-local`, run the `migration` profile’s `migrate` service, then start the `apps` profile, always with `-p texzora-local`. For a database restore, provision the runtime role before restoring grants, then run migrations before starting the API.
+
 ## Verification and remaining scope
 
-Run workspace lint, typechecks, builds and tests; PostgreSQL integration tests; deployment mock checks; and gateway HTTP tests. Exercise tenant token/session isolation, concurrent activation, replay/expiry/regeneration, Origin/CSRF, admin separation, subscription suspension and independent restaurant logout. Inspect login/activation at 360, 390, 768, 1024 and 1440 pixels with keyboard and error states.
+Run workspace lint, typechecks, builds/tests, PostgreSQL integration tests, deployment boundary checks and browser QA. The backend suite covers exact charges/change, stale data, validation, archived categories, duplicate/concurrent checkout, immutable receipts, tenant/branch isolation, subscription blocks and restricted-role RLS/context cleanup. Deployment checks cover role and migration failures before application replacement. Test sales must remain in disposable local databases, not real production restaurants.
 
-Milestone 1 remains in progress. Completed foundations include path-based restaurant routing, tenant-bound owner activation/login, independent restaurant sessions, subscription access checks and deployment wiring. Operational POS modules are separate work.
-
-Local verification for this routing change passed workspace lint/typechecks/builds/tests, 31 PostgreSQL/backend tests and 8 deployment boundary tests. HTTP checks through the actual marketing/POS gateway verified activation without authentication, wrong-tenant/replayed tokens, username/email login, simultaneous sessions, forged cookies, independent logout, tenant-header rejection, unknown restaurant 404s, and nine POS asset URLs. Login/activation pages were also inspected in a browser; screenshots are local verification artifacts, not committed credentials.
+Completed foundations now include direct POS navigation, owner menu management, counter cash sales, immutable browser-printable receipts, history, tenant RLS on POS tables and separate migration/runtime credentials. The remaining milestones are broader than this first working cash POS.
 
 ### Remaining milestone tasks
 
 1. **Milestone 1:** owner password recovery UI; device/session listing/revocation; admin temporary-password flow; explicit lifecycle provisioning checks; transactional slug change/history/session revocation; trusted proxy client-IP handling; safe subscription owner exception policy; logo/shared-brand integration; broader responsive/touchscreen verification of future modules; session pool/revocation coverage; deployment wiring. Login uses username/email and password. MFA is not required, per the user’s scope decision on 26 October 2026; it is not a production acceptance gate. Password hashing, CSRF protection, rate limiting, session expiry and tenant authorization remain required.
 2. **Milestone 2:** saved setup wizard, editable restaurant settings, branches within plan limits, employee identities/invitations, custom RBAC, branch assignments, permission-aware navigation. Current foundation only supports existing OWNER memberships.
-3. **Milestone 3:** categories/items/variants, modifier groups, exact-decimal ingredients/conversions, versioned recipes and prices, archive behavior, historical snapshots.
-4. **Milestone 4:** durable idempotent orders, explicit preparation/payment transitions, tables/floors, kitchen incremental tickets, tenant-authenticated SSE/WebSockets, transactional outbox.
-5. **Milestone 5:** exact-decimal tender/allocation/refund ledgers, permissioned voids/discounts, cash shifts/reconciliation, durable receipt jobs/attempts/acknowledgment/reprints. Hardware printing requires an authenticated local bridge/agent and real-device acceptance testing; no printer transport exists yet.
+3. **Milestone 3:** variants, modifier groups, exact-decimal ingredients/conversions, versioned recipes and prices, archive behavior, historical snapshots.
+4. **Milestone 4:** held/unpaid orders, explicit preparation/payment transitions, tables/floors, kitchen incremental tickets, tenant-authenticated SSE/WebSockets, transactional outbox.
+5. **Milestone 5:** partial/split tender and allocation/refund ledgers, permissioned voids/discounts, cash shifts/reconciliation, durable receipt jobs/attempts/acknowledgment/reprints. Hardware printing requires an authenticated local bridge/agent and real-device acceptance testing; no printer transport exists yet.
 6. **Milestone 6:** append-only stock ledger, recipe/modifier consumption once per configured stage, concurrency control, receiving/purchasing/waste/transfers/reversals.
 7. **Milestone 7:** real dashboard/report aggregates and reconciliation, customers/privacy, multi-branch operation, authorized exports, actual admin usage counters. Login audit exists; aggregated POS usage does not.
 8. **Milestone 8:** independently entitled signed QR tables/orders, flood controls, loyalty, delivery adapters. No third-party payment/delivery provider is connected.

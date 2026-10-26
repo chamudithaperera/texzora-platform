@@ -101,8 +101,9 @@ export default function SalesPos() {
   const [page, setPage] = useState(0);
   const [editItem, setEditItem] = useState<Partial<Item>>();
   const [editCategory, setEditCategory] = useState<Partial<Category>>();
+  const [confirmation, setConfirmation] = useState<{ branch?: string }>();
   useEffect(() => {
-    if (!editItem && !editCategory && !receipt) return;
+    if (!editItem && !editCategory && !receipt && !confirmation) return;
     const previous = document.activeElement as HTMLElement | null;
     const dialog = document.querySelector<HTMLElement>(".pos-dialog");
     const controls = () =>
@@ -117,6 +118,7 @@ export default function SalesPos() {
         setEditItem(undefined);
         setEditCategory(undefined);
         setReceipt(undefined);
+        setConfirmation(undefined);
       }
       if (e.key !== "Tab") return;
       const fields = controls();
@@ -135,7 +137,7 @@ export default function SalesPos() {
       document.removeEventListener("keydown", key);
       previous?.focus();
     };
-  }, [editItem, editCategory, receipt, busy]);
+  }, [editItem, editCategory, receipt, confirmation, busy]);
   const storageKey = `texzora-pos:${slug}:${branch}`;
   const request = useCallback(
     async (
@@ -172,7 +174,14 @@ export default function SalesPos() {
         const user = await request("me");
         if (!live) return;
         setMember(user);
-        setBranch(user.branches[0]?.id || "");
+        const remembered = sessionStorage.getItem(
+          `texzora-pos:${slug}:active-branch`,
+        );
+        setBranch(
+          user.branches.find((b: { id: string }) => b.id === remembered)?.id ||
+            user.branches[0]?.id ||
+            "",
+        );
         await refresh();
       } catch (e) {
         if (live) setError((e as Error).message);
@@ -188,7 +197,7 @@ export default function SalesPos() {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
     };
-  }, [request, refresh]);
+  }, [request, refresh, slug]);
   useEffect(() => {
     if (!branch) return;
     const timer = setTimeout(() => {
@@ -234,6 +243,15 @@ export default function SalesPos() {
     } finally {
       setBusy(false);
     }
+  };
+  const switchBranch = (target: string) => {
+    sessionStorage.removeItem(storageKey);
+    setHydrated(false);
+    setCart([]);
+    setQuote(undefined);
+    setBranch(target);
+    setPage(0);
+    sessionStorage.setItem(`texzora-pos:${slug}:active-branch`, target);
   };
   const subtotal = cart.reduce(
     (sum, line) =>
@@ -334,17 +352,15 @@ export default function SalesPos() {
             <select
               value={branch}
               disabled={busy || !!pending}
+              aria-label="Branch"
               onChange={(e) => {
-                if (
-                  cart.length &&
-                  !confirm("Changing branch clears this cart. Continue?")
-                )
+                const target = e.target.value;
+                if (cart.length) {
+                  setConfirmation({ branch: target });
+                  e.target.value = branch;
                   return;
-                sessionStorage.removeItem(storageKey);
-                setHydrated(false);
-                setCart([]);
-                setBranch(e.target.value);
-                setPage(0);
+                }
+                switchBranch(target);
               }}
             >
               {member.branches.map((b) => (
@@ -535,12 +551,7 @@ export default function SalesPos() {
               <button
                 className="secondary"
                 disabled={!cart.length || !!pending || busy}
-                onClick={() => {
-                  if (confirm("Clear this cart?")) {
-                    setCart([]);
-                    setQuote(undefined);
-                  }
-                }}
+                onClick={() => setConfirmation({})}
               >
                 Clear
               </button>
@@ -880,6 +891,43 @@ export default function SalesPos() {
             </button>
           </div>
         </section>
+      )}
+      {confirmation && (
+        <div className="dialog-backdrop">
+          <section
+            className="pos-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Clear cart confirmation"
+          >
+            <h2>Clear current cart?</h2>
+            <p>
+              {confirmation.branch
+                ? "Changing branch clears the current cart. No sale will be recorded."
+                : "This removes all items from the current cart. No sale will be recorded."}
+            </p>
+            <div className="inline-actions">
+              <button
+                onClick={() => {
+                  if (confirmation.branch) switchBranch(confirmation.branch);
+                  else {
+                    setCart([]);
+                    setQuote(undefined);
+                  }
+                  setConfirmation(undefined);
+                }}
+              >
+                {confirmation.branch ? "Clear cart and switch" : "Clear cart"}
+              </button>
+              <button
+                className="secondary"
+                onClick={() => setConfirmation(undefined)}
+              >
+                Keep cart
+              </button>
+            </div>
+          </section>
+        </div>
       )}
       {editCategory && (
         <div className="dialog-backdrop">

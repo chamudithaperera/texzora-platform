@@ -25,6 +25,7 @@ if [[ -n $("${compose[@]}" ps --all -q db) ]]; then
 fi
 "${compose[@]}" up -d --wait db
 python3 deployment/provision-runtime.py .env compose.prod.yml texzora-prod
+"${compose[@]}" --profile migration run --rm --no-deps migrate
 "${compose[@]}" up -d --wait --wait-timeout 360
 # Apply routing updates only when the Texzora HTTPS proxy is already enabled.
 # Validate without published ports before changing the running proxy.
