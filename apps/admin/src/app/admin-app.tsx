@@ -32,6 +32,7 @@ import {
   StatusBadge,
 } from "@texzora/ui/components";
 import { api, type Row } from "@texzora/ui/api";
+import { ProductArea } from "./product-area";
 import { ClientWizard } from "./client-wizard";
 import {
   Plans,
@@ -393,14 +394,31 @@ export function AdminApp() {
     content = <ClientDetails id={path.split("/")[2]} />;
   else if (path === "/clients")
     content = (
-      <Clients
-        key={searchParams.get("search") || ""}
-        initialSearch={searchParams.get("search") || ""}
-      />
+      <ProductArea section="Clients">
+        <Clients
+          key={searchParams.get("search") || ""}
+          initialSearch={searchParams.get("search") || ""}
+        />
+      </ProductArea>
     );
-  else if (path === "/subscriptions") content = <Subscriptions />;
-  else if (path === "/leads") content = <Leads />;
-  else if (path === "/activities") content = <Activities />;
+  else if (path === "/subscriptions")
+    content = (
+      <ProductArea section="Subscriptions">
+        <Subscriptions />
+      </ProductArea>
+    );
+  else if (path === "/leads")
+    content = (
+      <ProductArea section="Leads">
+        <Leads />
+      </ProductArea>
+    );
+  else if (path === "/activities")
+    content = (
+      <ProductArea section="Activities">
+        <Activities />
+      </ProductArea>
+    );
   else if (path === "/users") content = <AdminUsers />;
   else if (path === "/settings") content = <SettingsPanel />;
   else if (restaurant) content = <RestaurantSystem />;

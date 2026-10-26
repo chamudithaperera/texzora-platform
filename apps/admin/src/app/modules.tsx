@@ -762,9 +762,9 @@ export function Activities() {
   return (
     <>
       <PageHeader
-        label="PLATFORM / AUDIT TRAIL"
+        label="RESTAURANT POS / AUDIT TRAIL"
         title="Every change has a story."
-        description="Actual administrative events, with timestamps, actors and safe metadata."
+        description="Restaurant POS and shared platform administrative events, with timestamps, actors and safe metadata."
       />
       <section className="panel">
         <div className="table-toolbar">
