@@ -75,7 +75,7 @@ type Ticket = {
 };
 
 type Ingredient = {
-  id: number;
+  id: number | string;
   name: string;
   category: string;
   qty: number;
@@ -84,7 +84,16 @@ type Ingredient = {
   cost: number;
 };
 
+type TableRecord = {
+  id: string | number;
+  name: string;
+  floor: string;
+  status: "available" | "occupied" | "reserved";
+  guests: number;
+};
+
 type StaffMember = {
+  id?: string | number;
   name: string;
   email: string;
   role: string;
@@ -94,6 +103,7 @@ type StaffMember = {
 };
 
 type Customer = {
+  id?: string | number;
   name: string;
   phone: string;
   visits: number;
@@ -168,68 +178,6 @@ function Ico({ name, size = 16, className = "ic" }: { name: string; size?: numbe
 const money = (n: number | string) =>
   "LKR " + Number(n || 0).toLocaleString("en-LK", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
-const defaultProducts: Item[] = [
-  { id: 1, name: "Chicken Pizza", categoryId: "Pizza", price: 1800, emoji: "🍕", color: "#eff6ff", cost: 680, sku: "PZA-001", stock: "Available", description: "Signature chicken pizza with mozzarella and fresh tomato sauce", available: true, archived: false, version: 1 },
-  { id: 2, name: "Margherita Pizza", categoryId: "Pizza", price: 1500, emoji: "🍕", color: "#f8fafc", cost: 540, sku: "PZA-002", stock: "Available", description: "Classic tomato, basil and mozzarella pizza", available: true, archived: false, version: 1 },
-  { id: 3, name: "Classic Beef Burger", categoryId: "Burgers", price: 1150, emoji: "🍔", color: "#fef3c7", cost: 430, sku: "BRG-001", stock: "Available", description: "Grilled beef patty with lettuce and house sauce", available: true, archived: false, version: 1 },
-  { id: 4, name: "Crispy Chicken Burger", categoryId: "Burgers", price: 950, emoji: "🍔", color: "#ffedd5", cost: 360, sku: "BRG-002", stock: "Available", description: "Crispy chicken burger with cheese and slaw", available: true, archived: false, version: 1 },
-  { id: 5, name: "Iced Coffee", categoryId: "Drinks", price: 650, emoji: "🥤", color: "#ede9fe", cost: 150, sku: "DRK-001", stock: "Available", description: "Cold brewed coffee with milk and ice", available: true, archived: false, version: 1 },
-  { id: 6, name: "French Fries", categoryId: "Sides", price: 500, emoji: "🍟", color: "#fef9c3", cost: 130, sku: "SID-001", stock: "Available", description: "Golden crispy seasoned fries", available: true, archived: false, version: 1 },
-  { id: 7, name: "Garden Salad", categoryId: "Sides", price: 750, emoji: "🥗", color: "#dcfce7", cost: 230, sku: "SID-002", stock: "Available", description: "Fresh vegetables and garden dressing", available: true, archived: false, version: 1 },
-  { id: 8, name: "Chocolate Brownie", categoryId: "Desserts", price: 700, emoji: "🍰", color: "#fae8ff", cost: 210, sku: "DES-001", stock: "Available", description: "Warm chocolate brownie", available: true, archived: false, version: 1 },
-  { id: 9, name: "Cappuccino", categoryId: "Drinks", price: 600, emoji: "☕", color: "#f1f5f9", cost: 150, sku: "DRK-002", stock: "Available", description: "Double espresso with steamed milk", available: true, archived: false, version: 1 },
-  { id: 10, name: "Chicken Sandwich", categoryId: "Sides", price: 850, emoji: "🥪", color: "#e0f2fe", cost: 300, sku: "SID-003", stock: "Available", description: "Grilled chicken sandwich with fresh greens", available: true, archived: false, version: 1 },
-];
-
-const defaultIngredients: Ingredient[] = [
-  { id: 1, name: "Mozzarella Cheese", category: "Dairy", qty: 2.4, unit: "kg", min: 5, cost: 2900 },
-  { id: 2, name: "Chicken Breast", category: "Protein", qty: 4.8, unit: "kg", min: 5, cost: 1650 },
-  { id: 3, name: "Pizza Flour", category: "Dry Goods", qty: 32, unit: "kg", min: 10, cost: 450 },
-  { id: 4, name: "Tomato Sauce", category: "Sauces", qty: 8.5, unit: "L", min: 4, cost: 900 },
-  { id: 5, name: "Onions", category: "Produce", qty: 6.2, unit: "kg", min: 3, cost: 400 },
-  { id: 6, name: "Coffee Beans", category: "Beverages", qty: 1.1, unit: "kg", min: 2, cost: 3200 },
-  { id: 7, name: "Potatoes", category: "Produce", qty: 17.5, unit: "kg", min: 8, cost: 350 },
-  { id: 8, name: "Burger Buns", category: "Bakery", qty: 36, unit: "pcs", min: 20, cost: 120 },
-  { id: 9, name: "Lettuce", category: "Produce", qty: 1.7, unit: "kg", min: 2, cost: 850 },
-];
-
-const defaultOrders: OrderRecord[] = [
-  { id: "#PP-1048", customer: "Walk-in Customer", table: "Table 05", items: "Chicken Pizza, Iced Coffee", total: 2450, type: "Dine in", status: "Paid", time: "11:45 AM" },
-  { id: "#PP-1047", customer: "Amila Silva", table: "Takeaway", items: "2× Beef Burger, Fries", total: 2800, type: "Takeaway", status: "Paid", time: "11:31 AM" },
-  { id: "#PP-1046", customer: "Nimali Fernando", table: "Table 03", items: "Margherita Pizza, Cappuccino", total: 2100, type: "Dine in", status: "Preparing", time: "11:20 AM" },
-  { id: "#PP-1045", customer: "Kasun Perera", table: "Table 08", items: "Chicken Burger, Iced Coffee", total: 1600, type: "Dine in", status: "Ready", time: "11:12 AM" },
-  { id: "#PP-1044", customer: "Walk-in Customer", table: "Counter", items: "Chicken Sandwich", total: 850, type: "Counter", status: "Paid", time: "10:57 AM" },
-];
-
-const defaultTickets: Ticket[] = [
-  { id: "KOT-1098", table: "Table 03", elapsed: "04:18", station: "Hot kitchen", items: [["1×", "Margherita Pizza", "No basil"], ["1×", "Cappuccino", ""]], status: "New", color: "warn" },
-  { id: "KOT-1097", table: "Table 08", elapsed: "07:42", station: "Hot kitchen", items: [["1×", "Chicken Burger", "Extra cheese"], ["1×", "Iced Coffee", "Less ice"]], status: "Preparing", color: "blue" },
-  { id: "KOT-1096", table: "Table 02", elapsed: "12:03", station: "Pizza station", items: [["2×", "Chicken Pizza", "1 without onion"], ["1×", "French Fries", ""]], status: "Preparing", color: "blue" },
-  { id: "KOT-1095", table: "Table 01", elapsed: "09:21", station: "Hot kitchen", items: [["1×", "Garden Salad", ""], ["2×", "Iced Coffee", ""]], status: "Ready", color: "good" },
-];
-
-const defaultStaff: StaffMember[] = [
-  { name: "Nimal Perera", email: "nimal@texzora.cloud", role: "Owner", status: "Active", color: "#dbeafe", initial: "NP" },
-  { name: "Sachini Fernando", email: "sachini@texzora.cloud", role: "Manager", status: "Active", color: "#e0e7ff", initial: "SF" },
-  { name: "Kasun Silva", email: "kasun@texzora.cloud", role: "Cashier", status: "Active", color: "#fef3c7", initial: "KS" },
-  { name: "Tharushi Perera", email: "tharushi@texzora.cloud", role: "Waiter", status: "Active", color: "#f3e8ff", initial: "TP" },
-  { name: "Ruwan Jayasinghe", email: "ruwan@texzora.cloud", role: "Kitchen Staff", status: "Active", color: "#dcfce7", initial: "RJ" },
-];
-
-const defaultCustomers: Customer[] = [
-  { name: "Amila Silva", phone: "077 123 4567", visits: 18, spent: 48500, last: "Today", initial: "AS", color: "#dbeafe" },
-  { name: "Nimali Fernando", phone: "071 345 6789", visits: 12, spent: 32900, last: "Today", initial: "NF", color: "#ede9fe" },
-  { name: "Kasun Perera", phone: "076 555 9081", visits: 9, spent: 25200, last: "Yesterday", initial: "KP", color: "#fef3c7" },
-  { name: "Dilini Samarasinghe", phone: "075 231 0024", visits: 21, spent: 61750, last: "Oct 21", initial: "DS", color: "#fae8ff" },
-  { name: "Walk-in Customer", phone: "—", visits: 0, spent: 0, last: "Today", initial: "WC", color: "#f1f5f9" },
-];
-
-const defaultPurchases: PurchaseOrder[] = [
-  { id: "PO-0024", supplier: "Colombo Fresh Foods", items: 5, amount: 28900, date: "Oct 23, 2026", status: "Received" },
-  { id: "PO-0023", supplier: "Dairy Lanka", items: 3, amount: 18500, date: "Oct 22, 2026", status: "Pending" },
-  { id: "PO-0022", supplier: "Sunrise Suppliers", items: 8, amount: 42200, date: "Oct 21, 2026", status: "Received" },
-];
-
 const routes = [
   { id: "dashboard", name: "Dashboard", icon: "dashboard", section: "overview" },
   { id: "pos", name: "POS Billing", icon: "pos", section: "operations" },
@@ -247,6 +195,16 @@ const routes = [
   { id: "settings", name: "Restaurant Settings", icon: "settings", section: "settings" },
 ];
 
+function getStoredInit<T>(slug: string, key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const val = localStorage.getItem(`texzora-pos:${slug}:${key}`);
+    return val ? (JSON.parse(val) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function SalesPos() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
@@ -260,7 +218,7 @@ export default function SalesPos() {
   const [member, setMember] = useState<Member>();
   const [branch, setBranch] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
-  const [products, setProducts] = useState<Item[]>(defaultProducts);
+  const [products, setProducts] = useState<Item[]>([]);
   const [settings, setSettings] = useState<Settings>({ taxRate: "0.00", serviceRate: "10.00", version: 1 });
   const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -268,7 +226,10 @@ export default function SalesPos() {
   // POS Operational state
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orderType, setOrderType] = useState("Dine in");
-  const [table, setTable] = useState("Table 05");
+  const [table, setTable] = useState(() => {
+    const saved = getStoredInit<TableRecord[]>(slug, "tables", []);
+    return saved[0]?.name || "Table 01";
+  });
   const [menuSearch, setMenuSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -276,10 +237,26 @@ export default function SalesPos() {
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [tenderedInput, setTenderedInput] = useState("");
 
-  const categoryList =
-    categories.length > 0
-      ? ["All", ...Array.from(new Set(categories.map((c) => c.name)))]
-      : ["All", "Pizza", "Burgers", "Drinks", "Sides", "Desserts"];
+  // Dynamic user-created collections
+  const [orders, setOrders] = useState<OrderRecord[]>(() => getStoredInit(slug, "orders", []));
+  const [orderFilter, setOrderFilter] = useState("All");
+  const [orderSearch, setOrderSearch] = useState("");
+
+  const [ingredients, setIngredients] = useState<Ingredient[]>(() => getStoredInit(slug, "ingredients", []));
+  const [tickets, setTickets] = useState<Ticket[]>(() => getStoredInit(slug, "tickets", []));
+  const [kitchenStation, setKitchenStation] = useState("All Stations");
+
+  const [tablesList, setTablesList] = useState<TableRecord[]>(() => getStoredInit(slug, "tables", []));
+  const [activeFloor, setActiveFloor] = useState("Ground Floor");
+  const [selectedTable, setSelectedTable] = useState(() => {
+    const saved = getStoredInit<TableRecord[]>(slug, "tables", []);
+    return saved[0]?.name || "";
+  });
+
+  const [purchases, setPurchases] = useState<PurchaseOrder[]>(() => getStoredInit(slug, "purchases", []));
+  const [customers, setCustomers] = useState<Customer[]>(() => getStoredInit(slug, "customers", []));
+  const [staff, setStaff] = useState<StaffMember[]>(() => getStoredInit(slug, "staff", []));
+  const [analyticsPeriod, setAnalyticsPeriod] = useState("This Week");
 
   // Modals state
   const [activeModal, setActiveModal] = useState<string | null>(null);
@@ -290,48 +267,18 @@ export default function SalesPos() {
   const [viewCustomerDetails, setViewCustomerDetails] = useState<Customer | null>(null);
   const [staffModalIndex, setStaffModalIndex] = useState<number | null>(null);
 
-  // Additional mock collections
-  const [orders, setOrders] = useState<OrderRecord[]>(defaultOrders);
-  const [orderFilter, setOrderFilter] = useState("All");
-  const [orderSearch, setOrderSearch] = useState("");
-
-  const [ingredients, setIngredients] = useState<Ingredient[]>(defaultIngredients);
-  const [tickets, setTickets] = useState<Ticket[]>(defaultTickets);
-  const [kitchenStation, setKitchenStation] = useState("All Stations");
-
-  const [tablesList, setTablesList] = useState(
-    Array.from({ length: 12 }, (_, i) => ({
-      name: `Table ${String(i + 1).padStart(2, "0")}`,
-      status: [0, 3, 5, 9].includes(i) ? "available" : [2, 7].includes(i) ? "reserved" : "occupied",
-      guests: [2, 4, 2, 0, 3, 2, 2, 4, 1, 0, 3, 2][i],
-    }))
-  );
-  const [activeFloor, setActiveFloor] = useState("Ground Floor");
-  const [selectedTable, setSelectedTable] = useState("Table 05");
-
-  const [purchases, setPurchases] = useState<PurchaseOrder[]>(defaultPurchases);
-  const [customers, setCustomers] = useState<Customer[]>(defaultCustomers);
-  const [staff, setStaff] = useState<StaffMember[]>(defaultStaff);
-  const [analyticsPeriod, setAnalyticsPeriod] = useState("This Week");
-
   // Menu Add / Edit Form State
   const [editingItemId, setEditingItemId] = useState<string | number | null>(null);
-  const [formName, setFormName] = useState("Chicken Tikka Pizza");
-  const [formCategory, setFormCategory] = useState("Pizza");
-  const [formDesc, setFormDesc] = useState("Delicious stone-baked pizza topped with spiced chicken, mozzarella and house sauce.");
-  const [formPrice, setFormPrice] = useState(1950);
-  const [formCost, setFormCost] = useState(720);
-  const [formSku, setFormSku] = useState("PZA-011");
+  const [formName, setFormName] = useState("");
+  const [formCategory, setFormCategory] = useState("");
+  const [formDesc, setFormDesc] = useState("");
+  const [formPrice, setFormPrice] = useState(0);
+  const [formCost, setFormCost] = useState(0);
+  const [formSku, setFormSku] = useState("");
   const [formEmoji, setFormEmoji] = useState("🍕");
   const [formStatus, setFormStatus] = useState("Available");
-  const [formIngredients, setFormIngredients] = useState([
-    { name: "Pizza Flour", qty: 200, unit: "g" },
-    { name: "Mozzarella Cheese", qty: 100, unit: "g" },
-    { name: "Chicken Breast", qty: 80, unit: "g" },
-    { name: "Tomato Sauce", qty: 50, unit: "g" },
-    { name: "Onions", qty: 20, unit: "g" },
-  ]);
-  const [formModifiers, setFormModifiers] = useState(["Extra cheese +250", "Extra chicken +400", "No onions +0"]);
+  const [formIngredients, setFormIngredients] = useState<{ name: string; qty: number; unit: string }[]>([]);
+  const [formModifiers, setFormModifiers] = useState<string[]>([]);
   const [newModInput, setNewModInput] = useState("");
 
   // Toast notification
@@ -379,7 +326,20 @@ export default function SalesPos() {
     [slug, router]
   );
 
-  // Sync initial backend context if present
+  // Synchronize state changes to localStorage
+  const persistState = useCallback(
+    (key: string, data: unknown) => {
+      if (typeof window === "undefined") return;
+      try {
+        localStorage.setItem(`texzora-pos:${slug}:${key}`, JSON.stringify(data));
+      } catch {
+        // Ignore quota limits
+      }
+    },
+    [slug]
+  );
+
+  // Sync initial backend context & real menu / settings if present
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -388,15 +348,38 @@ export default function SalesPos() {
         if (!active) return;
         setMember(user);
         const remBranch = sessionStorage.getItem(`texzora-pos:${slug}:active-branch`);
-        setBranch(user.branches?.find((b: { id: string }) => b.id === remBranch)?.id || user.branches?.[0]?.id || "");
+        const activeBranchId = user.branches?.find((b: { id: string }) => b.id === remBranch)?.id || user.branches?.[0]?.id || "";
+        setBranch(activeBranchId);
+
+        // Populate staff list with current user if staff is empty
+        setStaff((prev) => {
+          if (prev.length === 0 && user.username) {
+            const initialStaff: StaffMember[] = [
+              {
+                id: "current-user",
+                name: user.username,
+                email: `${user.username}@${slug}.texzora.cloud`,
+                role: "Owner",
+                status: "Active",
+                color: "#dbeafe",
+                initial: user.username.slice(0, 2).toUpperCase(),
+              },
+            ];
+            persistState("staff", initialStaff);
+            return initialStaff;
+          }
+          return prev;
+        });
 
         const [menuData, configData] = await Promise.all([
           request("menu").catch(() => null),
           request("settings").catch(() => null),
         ]);
 
-        if (menuData?.categories) setCategories(menuData.categories);
-        if (menuData?.items && menuData.items.length > 0) {
+        if (menuData?.categories) {
+          setCategories(menuData.categories);
+        }
+        if (menuData?.items) {
           setProducts(
             menuData.items.map((it: Item) => ({
               ...it,
@@ -425,7 +408,12 @@ export default function SalesPos() {
       window.removeEventListener("online", updateOnline);
       window.removeEventListener("offline", updateOnline);
     };
-  }, [request, slug]);
+  }, [request, slug, persistState]);
+
+  // Derived category list
+  const categoryList = categories.length > 0
+    ? ["All", ...Array.from(new Set(categories.map((c) => c.name)))]
+    : ["All"];
 
   // Cart financial totals
   const subtotal = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
@@ -455,7 +443,7 @@ export default function SalesPos() {
           price: linePrice,
           qty: 1,
           color: product.color || "#eff6ff",
-          emoji: product.emoji || "🍕",
+          emoji: product.emoji || "🍽️",
           modifiers,
         },
       ];
@@ -502,11 +490,11 @@ export default function SalesPos() {
     }
 
     setBusy(true);
-    const newId = `#PP-${1050 + orders.length}`;
+    const newId = `#PP-${1001 + orders.length}`;
     const newOrder: OrderRecord = {
       id: newId,
       customer: "Walk-in Customer",
-      table: orderType === "Dine in" ? table : orderType,
+      table: orderType === "Dine in" ? (table || "Table 01") : orderType,
       items: cart.map((i) => `${i.qty}× ${i.name}`).join(", "),
       total: grandTotal,
       type: orderType,
@@ -515,6 +503,21 @@ export default function SalesPos() {
       tendered,
       change: tendered - grandTotal,
       cartSnapshot: [...cart],
+    };
+
+    // Automatically create a real Kitchen Display ticket
+    const newTicket: Ticket = {
+      id: `KOT-${1000 + tickets.length + 1}`,
+      table: orderType === "Dine in" ? (table || "Table 01") : orderType,
+      elapsed: "00:01",
+      station: "Hot kitchen",
+      items: cart.map((c) => [
+        `${c.qty}×`,
+        c.name,
+        c.modifiers.map((m) => m.label).join(", "),
+      ]),
+      status: "New",
+      color: "warn",
     };
 
     // If connected to backend, try sending quote and sale
@@ -537,7 +540,14 @@ export default function SalesPos() {
       }
     }
 
-    setOrders([newOrder, ...orders]);
+    const updatedOrders = [newOrder, ...orders];
+    const updatedTickets = [newTicket, ...tickets];
+
+    setOrders(updatedOrders);
+    setTickets(updatedTickets);
+    persistState("orders", updatedOrders);
+    persistState("tickets", updatedTickets);
+
     setActiveReceipt({ order: newOrder, items: [...cart] });
     setCart([]);
     setDiscountPercent(0);
@@ -556,6 +566,12 @@ export default function SalesPos() {
 
   const currentRouteMeta = routes.find((r) => r.id === route) || routes[0];
 
+  // Dynamic dashboard calculations
+  const totalSalesRevenue = orders.reduce((sum, o) => sum + (o.status === "Paid" ? o.total : 0), 0);
+  const completedOrdersCount = orders.filter((o) => o.status === "Paid").length;
+  const avgOrderValue = completedOrdersCount > 0 ? Math.round(totalSalesRevenue / completedOrdersCount) : 0;
+  const occupiedTablesCount = tablesList.filter((t) => t.status === "occupied").length;
+
   return (
     <div id="pos-root">
       {/* Sidebar Navigation */}
@@ -573,8 +589,8 @@ export default function SalesPos() {
         <div className="restaurant-mini" onClick={() => navigate("settings")}>
           <div className="rest-avatar">🍽️</div>
           <div style={{ minWidth: 0 }}>
-            <strong>{member?.restaurantName || "Pizza Palace"}</strong>
-            <small>{branch ? "Branch Active" : "Colombo · Main Branch"}</small>
+            <strong>{member?.restaurantName || (slug ? slug.toUpperCase() : "My Restaurant")}</strong>
+            <small>{branch ? "Branch Active" : "Main Branch"}</small>
           </div>
           <Ico name="down" size={13} />
         </div>
@@ -599,7 +615,7 @@ export default function SalesPos() {
         <button className={`nav-item ${route === "orders" ? "active" : ""}`} onClick={() => navigate("orders")}>
           <Ico name="orders" />
           <span>Orders</span>
-          <span className="count">12</span>
+          {orders.length > 0 && <span className="count">{orders.length}</span>}
         </button>
         <button className={`nav-item ${route === "menu" ? "active" : ""}`} onClick={() => navigate("menu")}>
           <Ico name="menu" />
@@ -609,6 +625,16 @@ export default function SalesPos() {
           className={`nav-item ${route === "menu-add" ? "active" : ""}`}
           onClick={() => {
             setEditingItemId(null);
+            setFormName("");
+            setFormCategory(categories[0]?.name || "");
+            setFormDesc("");
+            setFormPrice(0);
+            setFormCost(0);
+            setFormSku("");
+            setFormEmoji("🍕");
+            setFormStatus("Available");
+            setFormIngredients([]);
+            setFormModifiers([]);
             navigate("menu-add");
           }}
         >
@@ -622,6 +648,7 @@ export default function SalesPos() {
         <button className={`nav-item ${route === "kitchen" ? "active" : ""}`} onClick={() => navigate("kitchen")}>
           <Ico name="kitchen" />
           <span>Kitchen Display</span>
+          {tickets.length > 0 && <span className="count">{tickets.length}</span>}
         </button>
 
         {/* Section: Business Management */}
@@ -680,7 +707,7 @@ export default function SalesPos() {
             </button>
             <div>
               <div className="breadcrumb">
-                {member?.restaurantName || "Pizza Palace"} /{" "}
+                {member?.restaurantName || (slug ? slug.toUpperCase() : "My Restaurant")} /{" "}
                 {currentRouteMeta.section === "overview"
                   ? "Overview"
                   : currentRouteMeta.section === "operations"
@@ -717,7 +744,7 @@ export default function SalesPos() {
             )}
 
             <div className="date-chip">
-              <Ico name="calendar" size={14} /> Fri, 23 Oct 2026
+              <Ico name="calendar" size={14} /> Today
             </div>
 
             <button
@@ -729,10 +756,10 @@ export default function SalesPos() {
             </button>
 
             <div className="user-badge">
-              <div className="avatar">{member?.username ? member.username.slice(0, 2).toUpperCase() : "NP"}</div>
+              <div className="avatar">{member?.username ? member.username.slice(0, 2).toUpperCase() : "ME"}</div>
               <div>
-                <strong>{member?.username || "Nimal Perera"}</strong>
-                <small>Restaurant Owner</small>
+                <strong>{member?.username || "Admin"}</strong>
+                <small>Restaurant Account</small>
               </div>
               <button
                 className="signout-btn"
@@ -765,9 +792,9 @@ export default function SalesPos() {
             <div>
               <div className="hero">
                 <div>
-                  <div className="badge">FRIDAY · OCTOBER 23, 2026</div>
-                  <h2>Good afternoon, {member?.username || "Nimal"}! 👋</h2>
-                  <p>Here’s what’s happening at {member?.restaurantName || "Pizza Palace"} today.</p>
+                  <div className="badge">OVERVIEW · LIVE SERVICE</div>
+                  <h2>Good afternoon, {member?.username || "Admin"}! 👋</h2>
+                  <p>Here&apos;s what&apos;s happening at {member?.restaurantName || "your restaurant"} today.</p>
                   <div style={{ marginTop: "18px", display: "flex", gap: "10px" }}>
                     <button className="btn btn-primary btn-sm" onClick={() => navigate("pos")}>
                       <Ico name="plus" size={13} /> New Sale
@@ -792,9 +819,9 @@ export default function SalesPos() {
                       <Ico name="trend" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 84,750</div>
+                  <div className="metric-value">{money(totalSalesRevenue)}</div>
                   <div className="metric-bottom">
-                    <span className="pos">+12.8%</span> vs. yesterday
+                    <span className="pos">●</span> {completedOrdersCount} orders today
                   </div>
                 </div>
 
@@ -805,10 +832,8 @@ export default function SalesPos() {
                       <Ico name="receipt" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">64</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+8.3%</span> vs. yesterday
-                  </div>
+                  <div className="metric-value">{completedOrdersCount}</div>
+                  <div className="metric-bottom">recorded transactions</div>
                 </div>
 
                 <div className="card metric">
@@ -818,10 +843,8 @@ export default function SalesPos() {
                       <Ico name="card" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 1,324</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+4.2%</span> vs. yesterday
-                  </div>
+                  <div className="metric-value">{money(avgOrderValue)}</div>
+                  <div className="metric-bottom">per customer ticket</div>
                 </div>
 
                 <div className="card metric">
@@ -831,9 +854,13 @@ export default function SalesPos() {
                       <Ico name="tables" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">08 / 12</div>
+                  <div className="metric-value">
+                    {tablesList.length > 0 ? `${occupiedTablesCount} / ${tablesList.length}` : "0"}
+                  </div>
                   <div className="metric-bottom">
-                    <span className="pos">●</span> 4 tables available
+                    {tablesList.length > 0
+                      ? `${tablesList.length - occupiedTablesCount} tables available`
+                      : "Configure tables in Floor view"}
                   </div>
                 </div>
               </div>
@@ -843,12 +870,12 @@ export default function SalesPos() {
                   <div className="card-head">
                     <div>
                       <div className="card-title">Sales Overview</div>
-                      <div className="card-sub">Sales performance over the past 7 days</div>
+                      <div className="card-sub">Sales performance overview</div>
                     </div>
                     <div className="chip-row">
-                      <span className="pill">Last 7 days</span>
+                      <span className="pill">Live Tracking</span>
                       <span className="pill good">
-                        <Ico name="trend" size={12} /> +18.6%
+                        <Ico name="trend" size={12} /> Active
                       </span>
                     </div>
                   </div>
@@ -896,16 +923,16 @@ export default function SalesPos() {
                   <div className="row" style={{ justifyContent: "center", gap: "20px", flexWrap: "wrap" }}>
                     <div className="donut">
                       <div className="donut-center">
-                        <strong>64</strong>
+                        <strong>{orders.length}</strong>
                         <small>Total Orders</small>
                       </div>
                     </div>
                     <div style={{ flex: 1, minWidth: "110px" }}>
                       {[
-                        ["Dine-in", "47%", "#2563eb"],
-                        ["Takeaway", "30%", "#0d9488"],
-                        ["Delivery", "14%", "#f59e0b"],
-                        ["Counter", "9%", "#94a3b8"],
+                        ["Dine-in", `${orders.filter((o) => o.type === "Dine in").length} orders`, "#2563eb"],
+                        ["Takeaway", `${orders.filter((o) => o.type === "Takeaway").length} orders`, "#0d9488"],
+                        ["Delivery", `${orders.filter((o) => o.type === "Delivery").length} orders`, "#f59e0b"],
+                        ["Counter", `${orders.filter((o) => o.type === "Counter").length} orders`, "#94a3b8"],
                       ].map((x) => (
                         <div key={x[0]} className="legend-item">
                           <span>
@@ -932,42 +959,51 @@ export default function SalesPos() {
                     </button>
                   </div>
                   <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Order ID</th>
-                          <th>Customer</th>
-                          <th>Type</th>
-                          <th>Amount</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {orders.slice(0, 5).map((o) => (
-                          <tr key={o.id}>
-                            <td className="order-id">{o.id}</td>
-                            <td>{o.customer}</td>
-                            <td>{o.type}</td>
-                            <td className="bold">{money(o.total)}</td>
-                            <td>
-                              <span
-                                className={`pill ${
-                                  o.status === "Paid"
-                                    ? "good"
-                                    : o.status === "Preparing"
-                                    ? "warn"
-                                    : o.status === "Ready"
-                                    ? "good"
-                                    : "blue"
-                                }`}
-                              >
-                                {o.status}
-                              </span>
-                            </td>
+                    {orders.length > 0 ? (
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {orders.slice(0, 5).map((o) => (
+                            <tr key={o.id}>
+                              <td className="order-id">{o.id}</td>
+                              <td>{o.customer}</td>
+                              <td>{o.type}</td>
+                              <td className="bold">{money(o.total)}</td>
+                              <td>
+                                <span
+                                  className={`pill ${
+                                    o.status === "Paid"
+                                      ? "good"
+                                      : o.status === "Preparing"
+                                      ? "warn"
+                                      : o.status === "Ready"
+                                      ? "good"
+                                      : "blue"
+                                  }`}
+                                >
+                                  {o.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <div className="empty-box">
+                        No orders recorded yet.{" "}
+                        <button className="btn btn-primary btn-sm" style={{ marginLeft: "8px" }} onClick={() => navigate("pos")}>
+                          Start First Sale
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </section>
 
@@ -981,23 +1017,32 @@ export default function SalesPos() {
                       {ingredients.filter((a) => a.qty < a.min).length} alerts
                     </span>
                   </div>
-                  {ingredients
-                    .filter((a) => a.qty < a.min)
-                    .map((a) => (
-                      <div key={a.id} style={{ padding: "10px 0", borderBottom: "1px solid #f1f5f9" }}>
-                        <div className="row between">
-                          <div className="bold" style={{ fontSize: "11px" }}>
-                            {a.name}
+                  {ingredients.length > 0 ? (
+                    ingredients
+                      .filter((a) => a.qty < a.min)
+                      .map((a) => (
+                        <div key={a.id} style={{ padding: "10px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <div className="row between">
+                            <div className="bold" style={{ fontSize: "11px" }}>
+                              {a.name}
+                            </div>
+                            <span className="pill bad">
+                              {a.qty} {a.unit} left
+                            </span>
                           </div>
-                          <span className="pill bad">
-                            {a.qty} {a.unit} left
-                          </span>
+                          <div className="stock-track">
+                            <span style={{ width: `${Math.min(100, Math.round((a.qty / Math.max(1, a.min)) * 75))}%` }} />
+                          </div>
                         </div>
-                        <div className="stock-track">
-                          <span style={{ width: `${Math.round((a.qty / a.min) * 75)}%` }} />
-                        </div>
-                      </div>
-                    ))}
+                      ))
+                  ) : (
+                    <div className="empty-box">
+                      No tracked ingredients.{" "}
+                      <button className="btn btn-sm" onClick={() => navigate("inventory")}>
+                        Add Ingredients
+                      </button>
+                    </div>
+                  )}
                   <div style={{ marginTop: "16px" }}>
                     <button className="btn btn-block btn-sm" onClick={() => navigate("inventory")}>
                       Manage Inventory <Ico name="arrow" size={12} />
@@ -1066,16 +1111,25 @@ export default function SalesPos() {
                       </div>
 
                       {orderType === "Dine in" && (
-                        <select
-                          style={{ width: "140px" }}
-                          value={table}
-                          onChange={(e) => setTable(e.target.value)}
-                        >
-                          {Array.from({ length: 12 }, (_, i) => {
-                            const val = `Table ${String(i + 1).padStart(2, "0")}`;
-                            return <option key={val} value={val}>{val}</option>;
-                          })}
-                        </select>
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          {tablesList.length > 0 ? (
+                            <select
+                              style={{ width: "140px" }}
+                              value={table}
+                              onChange={(e) => setTable(e.target.value)}
+                            >
+                              {tablesList.map((tb) => (
+                                <option key={tb.name} value={tb.name}>
+                                  {tb.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <button className="btn btn-sm" onClick={() => setActiveModal("add-table")}>
+                              + Add Dining Table
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
 
@@ -1102,44 +1156,77 @@ export default function SalesPos() {
                           {s}
                         </button>
                       ))}
+                      <button className="btn btn-ghost btn-sm" onClick={() => setActiveModal("add-category")}>
+                        + New Category
+                      </button>
                     </div>
 
-                    <div className="food-grid">
-                      {products
-                        .filter(
-                          (p) =>
-                            !p.archived &&
-                            (selectedCategory === "All" || p.categoryId === selectedCategory) &&
-                            p.name.toLowerCase().includes(menuSearch.toLowerCase())
-                        )
-                        .map((p) => (
+                    {products.length > 0 ? (
+                      <div className="food-grid">
+                        {products
+                          .filter(
+                            (p) =>
+                              !p.archived &&
+                              (selectedCategory === "All" ||
+                                p.categoryId === selectedCategory ||
+                                categories.find((c) => c.id === p.categoryId)?.name === selectedCategory) &&
+                              p.name.toLowerCase().includes(menuSearch.toLowerCase())
+                          )
+                          .map((p) => (
+                            <button
+                              key={p.id}
+                              className="food-card"
+                              onClick={() => {
+                                setModalItem(p);
+                                setModalModifiers([]);
+                                setActiveModal("product");
+                              }}
+                            >
+                              <div className="food-visual" style={{ background: p.color || "#eff6ff" }}>
+                                <span>{p.emoji || "🍽️"}</span>
+                              </div>
+                              <b>{p.name}</b>
+                              <small>
+                                {categories.find((c) => c.id === p.categoryId)?.name || p.categoryId}
+                              </small>
+                              <div className="row between">
+                                <span className="price">{money(p.price)}</span>
+                                <span className="metric-icon" style={{ height: "24px", width: "24px" }}>
+                                  <Ico name="plus" size={13} />
+                                </span>
+                              </div>
+                            </button>
+                          ))}
+                      </div>
+                    ) : (
+                      <div className="empty-box" style={{ padding: "50px 20px" }}>
+                        <div style={{ fontSize: "44px", marginBottom: "10px" }}>🍽️</div>
+                        <strong style={{ fontSize: "14px" }}>Your menu is empty</strong>
+                        <p className="caption" style={{ margin: "6px 0 16px" }}>
+                          Create menu categories and items from your POS to start accepting customer orders.
+                        </p>
+                        <div className="row" style={{ justifyContent: "center", gap: "10px" }}>
+                          <button className="btn" onClick={() => setActiveModal("add-category")}>
+                            + Add Category
+                          </button>
                           <button
-                            key={p.id}
-                            className="food-card"
+                            className="btn btn-primary"
                             onClick={() => {
-                              setModalItem(p);
-                              setModalModifiers([]);
-                              setActiveModal("product");
+                              setEditingItemId(null);
+                              setFormName("");
+                              setFormCategory(categories[0]?.name || "");
+                              navigate("menu-add");
                             }}
                           >
-                            <div className="food-visual" style={{ background: p.color || "#eff6ff" }}>
-                              <span>{p.emoji || "🍕"}</span>
-                            </div>
-                            <b>{p.name}</b>
-                            <small>{p.categoryId}</small>
-                            <div className="row between">
-                              <span className="price">{money(p.price)}</span>
-                              <span className="metric-icon" style={{ height: "24px", width: "24px" }}>
-                                <Ico name="plus" size={13} />
-                              </span>
-                            </div>
+                            + Add Menu Item
                           </button>
-                        ))}
-                    </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="info-strip section-gap">
-                    <Ico name="info" size={16} /> All orders sync directly with your Texzora branch and update kitchen KDS in real-time.
+                    <Ico name="info" size={16} /> All customer orders synchronize with your Texzora branch and update Kitchen KDS in real-time.
                   </div>
                 </div>
 
@@ -1152,7 +1239,7 @@ export default function SalesPos() {
                         <span className="pill">{cart.reduce((n, i) => n + i.qty, 0)} items</span>
                       </div>
                       <div className="card-sub">
-                        {orderType} · {orderType === "Dine in" ? table : "Walk-in"}
+                        {orderType} · {orderType === "Dine in" ? (table || "Table") : "Walk-in"}
                       </div>
                     </div>
                     <button className="icon-btn" onClick={clearCart} title="Clear cart">
@@ -1274,10 +1361,8 @@ export default function SalesPos() {
                       <Ico name="orders" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">64</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+8%</span> today
-                  </div>
+                  <div className="metric-value">{orders.length}</div>
+                  <div className="metric-bottom">total recorded</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
@@ -1286,7 +1371,9 @@ export default function SalesPos() {
                       <Ico name="clock" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">07</div>
+                  <div className="metric-value">
+                    {orders.filter((o) => o.status === "Preparing" || o.status === "New").length}
+                  </div>
                   <div className="metric-bottom">awaiting preparation</div>
                 </div>
                 <div className="card metric">
@@ -1296,20 +1383,18 @@ export default function SalesPos() {
                       <Ico name="check" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">54</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+9%</span> today
-                  </div>
+                  <div className="metric-value">{orders.filter((o) => o.status === "Paid").length}</div>
+                  <div className="metric-bottom">paid transactions</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Cancelled</span>
+                    <span className="metric-label">Ready</span>
                     <span className="metric-icon purple">
-                      <Ico name="close" size={17} />
+                      <Ico name="check" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">03</div>
-                  <div className="metric-bottom">today</div>
+                  <div className="metric-value">{orders.filter((o) => o.status === "Ready").length}</div>
+                  <div className="metric-bottom">ready to serve</div>
                 </div>
               </div>
 
@@ -1338,68 +1423,74 @@ export default function SalesPos() {
                 </div>
 
                 <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Order</th>
-                        <th>Customer / table</th>
-                        <th>Items</th>
-                        <th>Order type</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                        <th>Time</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders
-                        .filter(
-                          (o) =>
-                            (orderFilter === "All" || o.status === orderFilter) &&
-                            `${o.id} ${o.customer} ${o.items}`.toLowerCase().includes(orderSearch.toLowerCase())
-                        )
-                        .map((o) => (
-                          <tr key={o.id}>
-                            <td className="order-id">{o.id}</td>
-                            <td>
-                              <strong>{o.customer}</strong>
-                              <br />
-                              <span className="caption">{o.table}</span>
-                            </td>
-                            <td>{o.items}</td>
-                            <td>{o.type}</td>
-                            <td className="bold">{money(o.total)}</td>
-                            <td>
-                              <span
-                                className={`pill ${
-                                  o.status === "Paid"
-                                    ? "good"
-                                    : o.status === "Preparing"
-                                    ? "warn"
-                                    : o.status === "Ready"
-                                    ? "good"
-                                    : "blue"
-                                }`}
-                              >
-                                {o.status}
-                              </span>
-                            </td>
-                            <td>{o.time}</td>
-                            <td>
-                              <button
-                                className="btn btn-sm"
-                                onClick={() => {
-                                  setViewOrderDetails(o);
-                                  setActiveModal("view-order");
-                                }}
-                              >
-                                View <Ico name="arrow" size={12} />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
+                  {orders.length > 0 ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Order</th>
+                          <th>Customer / table</th>
+                          <th>Items</th>
+                          <th>Order type</th>
+                          <th>Total</th>
+                          <th>Status</th>
+                          <th>Time</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orders
+                          .filter(
+                            (o) =>
+                              (orderFilter === "All" || o.status === orderFilter) &&
+                              `${o.id} ${o.customer} ${o.items}`.toLowerCase().includes(orderSearch.toLowerCase())
+                          )
+                          .map((o) => (
+                            <tr key={o.id}>
+                              <td className="order-id">{o.id}</td>
+                              <td>
+                                <strong>{o.customer}</strong>
+                                <br />
+                                <span className="caption">{o.table}</span>
+                              </td>
+                              <td>{o.items}</td>
+                              <td>{o.type}</td>
+                              <td className="bold">{money(o.total)}</td>
+                              <td>
+                                <span
+                                  className={`pill ${
+                                    o.status === "Paid"
+                                      ? "good"
+                                      : o.status === "Preparing"
+                                      ? "warn"
+                                      : o.status === "Ready"
+                                      ? "good"
+                                      : "blue"
+                                  }`}
+                                >
+                                  {o.status}
+                                </span>
+                              </td>
+                              <td>{o.time}</td>
+                              <td>
+                                <button
+                                  className="btn btn-sm"
+                                  onClick={() => {
+                                    setViewOrderDetails(o);
+                                    setActiveModal("view-order");
+                                  }}
+                                >
+                                  View <Ico name="arrow" size={12} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="empty-box">
+                      No customer orders recorded yet. Completed sales will be listed here.
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1416,16 +1507,23 @@ export default function SalesPos() {
                   <div className="page-subtitle">Manage products, recipes, prices and availability</div>
                 </div>
                 <div className="row">
-                  <button className="btn" onClick={() => showToast("Exporting menu items to CSV...")}>
-                    <Ico name="download" /> Export
+                  <button className="btn" onClick={() => setActiveModal("add-category")}>
+                    <Ico name="plus" /> Add Category
                   </button>
                   <button
                     className="btn btn-primary"
                     onClick={() => {
                       setEditingItemId(null);
                       setFormName("");
-                      setFormPrice(1500);
-                      setFormCost(500);
+                      setFormCategory(categories[0]?.name || "");
+                      setFormDesc("");
+                      setFormPrice(0);
+                      setFormCost(0);
+                      setFormSku("");
+                      setFormEmoji("🍕");
+                      setFormStatus("Available");
+                      setFormIngredients([]);
+                      setFormModifiers([]);
                       navigate("menu-add");
                     }}
                   >
@@ -1452,8 +1550,8 @@ export default function SalesPos() {
                       <Ico name="list" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">{categories.length > 0 ? categories.length : 5}</div>
-                  <div className="metric-bottom">available categories</div>
+                  <div className="metric-value">{categories.length}</div>
+                  <div className="metric-bottom">created categories</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
@@ -1467,13 +1565,17 @@ export default function SalesPos() {
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Average Food Cost</span>
+                    <span className="metric-label">Average Price</span>
                     <span className="metric-icon gold">
                       <Ico name="analytics" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">32.6%</div>
-                  <div className="metric-bottom">estimated margin</div>
+                  <div className="metric-value">
+                    {products.length > 0
+                      ? money(Math.round(products.reduce((a, b) => a + Number(b.price), 0) / products.length))
+                      : "LKR 0"}
+                  </div>
+                  <div className="metric-bottom">per menu item</div>
                 </div>
               </div>
 
@@ -1502,104 +1604,132 @@ export default function SalesPos() {
                 </div>
 
                 <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Menu Item</th>
-                        <th>SKU</th>
-                        <th>Category</th>
-                        <th>Selling Price</th>
-                        <th>Est. Food Cost</th>
-                        <th>Availability</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {products
-                        .filter(
-                          (p) =>
-                            (selectedCategory === "All" || p.categoryId === selectedCategory) &&
-                            p.name.toLowerCase().includes(menuSearch.toLowerCase())
-                        )
-                        .map((p) => (
-                          <tr key={p.id}>
-                            <td>
-                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                                <div className="mini-circle" style={{ background: p.color }}>
-                                  {p.emoji}
+                  {products.length > 0 ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Menu Item</th>
+                          <th>SKU</th>
+                          <th>Category</th>
+                          <th>Selling Price</th>
+                          <th>Est. Food Cost</th>
+                          <th>Availability</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {products
+                          .filter(
+                            (p) =>
+                              (selectedCategory === "All" ||
+                                p.categoryId === selectedCategory ||
+                                categories.find((c) => c.id === p.categoryId)?.name === selectedCategory) &&
+                              p.name.toLowerCase().includes(menuSearch.toLowerCase())
+                          )
+                          .map((p) => (
+                            <tr key={p.id}>
+                              <td>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                  <div className="mini-circle" style={{ background: p.color || "#eff6ff" }}>
+                                    {p.emoji || "🍽️"}
+                                  </div>
+                                  <div>
+                                    <strong>{p.name}</strong>
+                                    <div className="caption">
+                                      {p.description ? `${p.description.slice(0, 42)}...` : "No description"}
+                                    </div>
+                                  </div>
                                 </div>
-                                <div>
-                                  <strong>{p.name}</strong>
-                                  <div className="caption">{p.description.slice(0, 42)}...</div>
-                                </div>
-                              </div>
-                            </td>
-                            <td>{p.sku || "SKU-000"}</td>
-                            <td>{p.categoryId}</td>
-                            <td className="bold">{money(p.price)}</td>
-                            <td>
-                              {money(p.cost || 0)}{" "}
-                              <span className="caption">
-                                ({Math.round(((p.cost || 0) / Number(p.price)) * 100)}%)
-                              </span>
-                            </td>
-                            <td>
-                              <button
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => {
-                                  const updated = products.map((item) =>
-                                    item.id === p.id
-                                      ? {
-                                          ...item,
-                                          stock: item.stock === "Available" ? "Unavailable" : "Available",
-                                          available: item.stock !== "Available",
-                                        }
-                                      : item
-                                  );
-                                  setProducts(updated);
-                                  showToast(`${p.name} status updated`);
-                                }}
-                              >
-                                <span className={`switch ${p.stock === "Available" ? "on" : ""}`} />{" "}
-                                {p.stock}
-                              </button>
-                            </td>
-                            <td>
-                              <div style={{ display: "flex", gap: "6px" }}>
+                              </td>
+                              <td>{p.sku || "—"}</td>
+                              <td>{categories.find((c) => c.id === p.categoryId)?.name || p.categoryId}</td>
+                              <td className="bold">{money(p.price)}</td>
+                              <td>
+                                {money(p.cost || 0)}{" "}
+                                {Number(p.price) > 0 && (
+                                  <span className="caption">
+                                    ({Math.round(((p.cost || 0) / Number(p.price)) * 100)}%)
+                                  </span>
+                                )}
+                              </td>
+                              <td>
                                 <button
                                   className="btn btn-ghost btn-sm"
-                                  title="Edit item"
-                                  onClick={() => {
-                                    setEditingItemId(p.id);
-                                    setFormName(p.name);
-                                    setFormCategory(p.categoryId);
-                                    setFormDesc(p.description);
-                                    setFormPrice(Number(p.price));
-                                    setFormCost(p.cost || 500);
-                                    setFormSku(p.sku || "SKU-001");
-                                    setFormEmoji(p.emoji || "🍕");
-                                    setFormStatus(p.stock || "Available");
-                                    navigate("menu-add");
+                                  onClick={async () => {
+                                    const nextStock = p.stock === "Available" ? "Unavailable" : "Available";
+                                    const nextAvailable = nextStock === "Available";
+                                    try {
+                                      if (branch && typeof p.id === "string") {
+                                        await request(`menu/items/${p.id}`, {
+                                          categoryId: p.categoryId,
+                                          name: p.name,
+                                          description: p.description,
+                                          price: String(p.price),
+                                          available: nextAvailable,
+                                          archived: p.archived,
+                                          version: p.version,
+                                        }, "PUT");
+                                      }
+                                    } catch {
+                                      // Local fallback
+                                    }
+                                    const updated = products.map((item) =>
+                                      item.id === p.id
+                                        ? { ...item, stock: nextStock, available: nextAvailable }
+                                        : item
+                                    );
+                                    setProducts(updated);
+                                    persistState("products", updated);
+                                    showToast(`${p.name} status updated`);
                                   }}
                                 >
-                                  <Ico name="edit" size={14} />
+                                  <span className={`switch ${p.stock === "Available" ? "on" : ""}`} />{" "}
+                                  {p.stock}
                                 </button>
-                                <button
-                                  className="btn btn-ghost btn-sm"
-                                  title="View recipe"
-                                  onClick={() => {
-                                    setModalItem(p);
-                                    setActiveModal("recipe-view");
-                                  }}
-                                >
-                                  <Ico name="list" size={14} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
+                              </td>
+                              <td>
+                                <div style={{ display: "flex", gap: "6px" }}>
+                                  <button
+                                    className="btn btn-ghost btn-sm"
+                                    title="Edit item"
+                                    onClick={() => {
+                                      setEditingItemId(p.id);
+                                      setFormName(p.name);
+                                      setFormCategory(
+                                        categories.find((c) => c.id === p.categoryId)?.name || p.categoryId
+                                      );
+                                      setFormDesc(p.description);
+                                      setFormPrice(Number(p.price));
+                                      setFormCost(p.cost || 0);
+                                      setFormSku(p.sku || "");
+                                      setFormEmoji(p.emoji || "🍕");
+                                      setFormStatus(p.stock || "Available");
+                                      navigate("menu-add");
+                                    }}
+                                  >
+                                    <Ico name="edit" size={14} />
+                                  </button>
+                                  <button
+                                    className="btn btn-ghost btn-sm"
+                                    title="View recipe"
+                                    onClick={() => {
+                                      setModalItem(p);
+                                      setActiveModal("recipe-view");
+                                    }}
+                                  >
+                                    <Ico name="list" size={14} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="empty-box">
+                      No menu items created yet. Click &quot;Add Menu Item&quot; to add your dishes and drinks.
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1623,19 +1753,71 @@ export default function SalesPos() {
                   </button>
                   <button
                     className="btn btn-primary"
-                    onClick={() => {
-                      if (!formName.trim() || formPrice <= 0) {
-                        showToast("Please enter a valid item name and selling price.");
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!formName.trim() || formPrice < 0) {
+                        showToast("Please enter an item name and valid selling price.");
                         return;
                       }
-                      if (editingItemId) {
-                        setProducts((prev) =>
-                          prev.map((it) =>
+
+                      setBusy(true);
+                      try {
+                        // Find or create category
+                        let matchedCategory = categories.find(
+                          (c) => c.name.toLowerCase() === formCategory.toLowerCase()
+                        );
+
+                        if (!matchedCategory && formCategory.trim()) {
+                          try {
+                            matchedCategory = await request("menu/categories", {
+                              name: formCategory.trim(),
+                              archived: false,
+                              version: 0,
+                            });
+                          } catch {
+                            matchedCategory = {
+                              id: `cat-${Date.now()}`,
+                              name: formCategory.trim(),
+                              archived: false,
+                              version: 0,
+                            };
+                          }
+                          if (matchedCategory) {
+                            const updatedCats = [...categories, matchedCategory];
+                            setCategories(updatedCats);
+                            persistState("categories", updatedCats);
+                          }
+                        }
+
+                        const targetCategoryId = matchedCategory?.id || "default";
+
+                        if (editingItemId) {
+                          try {
+                            if (branch && typeof editingItemId === "string") {
+                              await request(
+                                `menu/items/${editingItemId}`,
+                                {
+                                  categoryId: targetCategoryId,
+                                  name: formName,
+                                  description: formDesc,
+                                  price: String(formPrice),
+                                  available: formStatus === "Available",
+                                  archived: false,
+                                  version: 1,
+                                },
+                                "PUT"
+                              );
+                            }
+                          } catch {
+                            // Local fallback
+                          }
+
+                          const updatedProducts = products.map((it) =>
                             it.id === editingItemId
                               ? {
                                   ...it,
                                   name: formName,
-                                  categoryId: formCategory,
+                                  categoryId: targetCategoryId,
                                   description: formDesc,
                                   price: formPrice,
                                   cost: formCost,
@@ -1645,35 +1827,56 @@ export default function SalesPos() {
                                   available: formStatus === "Available",
                                 }
                               : it
-                          )
-                        );
-                        showToast(`Updated ${formName}`);
-                      } else {
-                        const newId = Date.now();
-                        setProducts((prev) => [
-                          {
-                            id: newId,
+                          );
+                          setProducts(updatedProducts);
+                          persistState("products", updatedProducts);
+                          showToast(`Updated ${formName}`);
+                        } else {
+                          let createdItem: Item | null = null;
+                          try {
+                            if (branch) {
+                              createdItem = await request("menu/items", {
+                                categoryId: targetCategoryId,
+                                name: formName,
+                                description: formDesc,
+                                price: String(formPrice),
+                                available: formStatus === "Available",
+                              });
+                            }
+                          } catch {
+                            // Local fallback
+                          }
+
+                          const newItem: Item = createdItem || {
+                            id: `item-${Date.now()}`,
                             name: formName,
-                            categoryId: formCategory,
+                            categoryId: targetCategoryId,
                             description: formDesc,
                             price: formPrice,
                             cost: formCost,
-                            sku: formSku,
+                            sku: formSku || `SKU-${Date.now().toString().slice(-4)}`,
                             emoji: formEmoji,
                             color: "#eff6ff",
                             stock: formStatus,
                             available: formStatus === "Available",
                             archived: false,
                             version: 1,
-                          },
-                          ...prev,
-                        ]);
-                        showToast(`Added ${formName} to menu`);
+                          };
+
+                          const updatedProducts = [newItem, ...products];
+                          setProducts(updatedProducts);
+                          persistState("products", updatedProducts);
+                          showToast(`Added ${formName} to menu`);
+                        }
+                        navigate("menu");
+                      } catch (e) {
+                        showToast((e as Error).message);
+                      } finally {
+                        setBusy(false);
                       }
-                      navigate("menu");
                     }}
                   >
-                    <Ico name="check" /> Save Menu Item
+                    <Ico name="check" /> {busy ? "Saving..." : "Save Menu Item"}
                   </button>
                 </div>
               </div>
@@ -1699,24 +1902,42 @@ export default function SalesPos() {
                       </div>
                       <div className="field">
                         <label>Category *</label>
-                        <select value={formCategory} onChange={(e) => setFormCategory(e.target.value)}>
-                          {["Pizza", "Burgers", "Drinks", "Sides", "Desserts"].map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                          ))}
-                        </select>
+                        <div style={{ display: "flex", gap: "6px" }}>
+                          <input
+                            className="input"
+                            value={formCategory}
+                            onChange={(e) => setFormCategory(e.target.value)}
+                            placeholder="Type or select category..."
+                            list="category-suggestions"
+                          />
+                          <datalist id="category-suggestions">
+                            {categories.map((c) => (
+                              <option key={c.id} value={c.name} />
+                            ))}
+                          </datalist>
+                        </div>
                       </div>
                       <div className="field wide">
                         <label>Description</label>
-                        <textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} />
+                        <textarea
+                          value={formDesc}
+                          onChange={(e) => setFormDesc(e.target.value)}
+                          placeholder="Write a short description of the item..."
+                        />
                       </div>
                       <div className="field">
                         <label>SKU / Product code</label>
-                        <input className="input" value={formSku} onChange={(e) => setFormSku(e.target.value)} />
+                        <input
+                          className="input"
+                          value={formSku}
+                          onChange={(e) => setFormSku(e.target.value)}
+                          placeholder="e.g. PZA-001"
+                        />
                       </div>
                       <div className="field">
                         <label>Food icon</label>
                         <select value={formEmoji} onChange={(e) => setFormEmoji(e.target.value)}>
-                          {["🍕", "🍔", "🥤", "🍟", "🥗", "🍰", "☕", "🥪"].map((e) => (
+                          {["🍕", "🍔", "🥤", "🍟", "🥗", "🍰", "☕", "🥪", "🍛", "🍜", "🥟", "🍹"].map((e) => (
                             <option key={e} value={e}>{e}</option>
                           ))}
                         </select>
@@ -1781,7 +2002,7 @@ export default function SalesPos() {
                         onClick={() =>
                           setFormIngredients([
                             ...formIngredients,
-                            { name: ingredients[0]?.name || "Mozzarella Cheese", qty: 50, unit: "g" },
+                            { name: ingredients[0]?.name || "New Ingredient", qty: 100, unit: "g" },
                           ])
                         }
                       >
@@ -1789,76 +2010,85 @@ export default function SalesPos() {
                       </button>
                     </div>
                     <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Ingredient</th>
-                            <th>Quantity</th>
-                            <th>Unit</th>
-                            <th></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {formIngredients.map((r, i) => (
-                            <tr key={i}>
-                              <td>
-                                <select
-                                  style={{ minWidth: "150px" }}
-                                  value={r.name}
-                                  onChange={(e) => {
-                                    const next = [...formIngredients];
-                                    next[i].name = e.target.value;
-                                    setFormIngredients(next);
-                                  }}
-                                >
-                                  {ingredients.map((a) => (
-                                    <option key={a.id} value={a.name}>{a.name}</option>
-                                  ))}
-                                </select>
-                              </td>
-                              <td>
-                                <input
-                                  className="input"
-                                  type="number"
-                                  value={r.qty}
-                                  min="0"
-                                  style={{ width: "90px" }}
-                                  onChange={(e) => {
-                                    const next = [...formIngredients];
-                                    next[i].qty = Number(e.target.value);
-                                    setFormIngredients(next);
-                                  }}
-                                />
-                              </td>
-                              <td>
-                                <select
-                                  style={{ width: "70px" }}
-                                  value={r.unit}
-                                  onChange={(e) => {
-                                    const next = [...formIngredients];
-                                    next[i].unit = e.target.value;
-                                    setFormIngredients(next);
-                                  }}
-                                >
-                                  {["g", "kg", "ml", "L", "pcs"].map((u) => (
-                                    <option key={u} value={u}>{u}</option>
-                                  ))}
-                                </select>
-                              </td>
-                              <td>
-                                <button
-                                  className="btn btn-ghost btn-sm"
-                                  onClick={() =>
-                                    setFormIngredients(formIngredients.filter((_, idx) => idx !== i))
-                                  }
-                                >
-                                  <Ico name="trash" size={13} />
-                                </button>
-                              </td>
+                      {formIngredients.length > 0 ? (
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Ingredient</th>
+                              <th>Quantity</th>
+                              <th>Unit</th>
+                              <th></th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {formIngredients.map((r, i) => (
+                              <tr key={i}>
+                                <td>
+                                  <input
+                                    className="input"
+                                    value={r.name}
+                                    style={{ minWidth: "140px" }}
+                                    onChange={(e) => {
+                                      const next = [...formIngredients];
+                                      next[i].name = e.target.value;
+                                      setFormIngredients(next);
+                                    }}
+                                    list="ingredient-datalist"
+                                  />
+                                  <datalist id="ingredient-datalist">
+                                    {ingredients.map((a) => (
+                                      <option key={a.id} value={a.name} />
+                                    ))}
+                                  </datalist>
+                                </td>
+                                <td>
+                                  <input
+                                    className="input"
+                                    type="number"
+                                    value={r.qty}
+                                    min="0"
+                                    style={{ width: "90px" }}
+                                    onChange={(e) => {
+                                      const next = [...formIngredients];
+                                      next[i].qty = Number(e.target.value);
+                                      setFormIngredients(next);
+                                    }}
+                                  />
+                                </td>
+                                <td>
+                                  <select
+                                    style={{ width: "70px" }}
+                                    value={r.unit}
+                                    onChange={(e) => {
+                                      const next = [...formIngredients];
+                                      next[i].unit = e.target.value;
+                                      setFormIngredients(next);
+                                    }}
+                                  >
+                                    {["g", "kg", "ml", "L", "pcs"].map((u) => (
+                                      <option key={u} value={u}>{u}</option>
+                                    ))}
+                                  </select>
+                                </td>
+                                <td>
+                                  <button
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() =>
+                                      setFormIngredients(formIngredients.filter((_, idx) => idx !== i))
+                                    }
+                                  >
+                                    <Ico name="trash" size={13} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <div className="empty-box" style={{ padding: "20px" }}>
+                          No recipe ingredients added to this dish yet.
+                        </div>
+                      )}
                     </div>
                   </section>
 
@@ -1885,7 +2115,7 @@ export default function SalesPos() {
                     <div className="row" style={{ marginTop: "12px" }}>
                       <input
                         className="input"
-                        placeholder="e.g. Extra mushrooms +150"
+                        placeholder="e.g. Extra cheese +250"
                         value={newModInput}
                         onChange={(e) => setNewModInput(e.target.value)}
                       />
@@ -1913,7 +2143,7 @@ export default function SalesPos() {
                     <div className="row between">
                       <div>
                         <div className="section-heading">{formName || "Untitled Item"}</div>
-                        <div className="caption">{formCategory} · Main Menu</div>
+                        <div className="caption">{formCategory || "Category"} · Main Menu</div>
                       </div>
                       <span className={`pill ${formStatus === "Available" ? "good" : "bad"}`}>{formStatus}</span>
                     </div>
@@ -1927,7 +2157,7 @@ export default function SalesPos() {
                       <strong>{money(formCost)}</strong>
                     </div>
                     <div className="info-strip" style={{ marginTop: "18px" }}>
-                      <Ico name="info" size={14} /> Live preview mirrors the exact styling customer and cashiers see.
+                      <Ico name="info" size={14} /> Live preview mirrors the exact styling customers and cashiers see.
                     </div>
                   </div>
                 </aside>
@@ -1945,8 +2175,8 @@ export default function SalesPos() {
                   <div className="section-heading">Floor & Table Management</div>
                   <div className="page-subtitle">Visual seating, live table status and order assignment</div>
                 </div>
-                <button className="btn btn-primary" onClick={() => showToast("Floor layout editor is ready in full mode")}>
-                  <Ico name="plus" /> Configure Tables
+                <button className="btn btn-primary" onClick={() => setActiveModal("add-table")}>
+                  <Ico name="plus" /> Add Table
                 </button>
               </div>
 
@@ -1958,8 +2188,8 @@ export default function SalesPos() {
                       <Ico name="tables" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">12</div>
-                  <div className="metric-bottom">across this branch</div>
+                  <div className="metric-value">{tablesList.length}</div>
+                  <div className="metric-bottom">configured tables</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
@@ -1968,7 +2198,7 @@ export default function SalesPos() {
                       <Ico name="customers" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">06</div>
+                  <div className="metric-value">{tablesList.filter((t) => t.status === "occupied").length}</div>
                   <div className="metric-bottom">in service</div>
                 </div>
                 <div className="card metric">
@@ -1978,7 +2208,7 @@ export default function SalesPos() {
                       <Ico name="check" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">04</div>
+                  <div className="metric-value">{tablesList.filter((t) => t.status === "available").length}</div>
                   <div className="metric-bottom">ready for guests</div>
                 </div>
                 <div className="card metric">
@@ -1988,7 +2218,7 @@ export default function SalesPos() {
                       <Ico name="calendar" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">02</div>
+                  <div className="metric-value">{tablesList.filter((t) => t.status === "reserved").length}</div>
                   <div className="metric-bottom">upcoming bookings</div>
                 </div>
               </div>
@@ -2023,25 +2253,40 @@ export default function SalesPos() {
                     ))}
                   </div>
 
-                  <div className="floor-grid">
-                    {tablesList.map((t) => (
-                      <div
-                        key={t.name}
-                        className={`floor-table ${t.status}`}
-                        onClick={() => setSelectedTable(t.name)}
+                  {tablesList.filter((t) => t.floor === activeFloor).length > 0 ? (
+                    <div className="floor-grid">
+                      {tablesList
+                        .filter((t) => t.floor === activeFloor)
+                        .map((t) => (
+                          <div
+                            key={t.name}
+                            className={`floor-table ${t.status}`}
+                            onClick={() => setSelectedTable(t.name)}
+                          >
+                            <Ico name="tables" size={24} />
+                            <strong>{t.name}</strong>
+                            <small>
+                              {t.status === "occupied"
+                                ? `${t.guests} guests · In service`
+                                : t.status === "reserved"
+                                ? "Reserved"
+                                : "Available"}
+                            </small>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="empty-box">
+                      No tables added to {activeFloor} yet.{" "}
+                      <button
+                        className="btn btn-primary btn-sm"
+                        style={{ marginLeft: "8px" }}
+                        onClick={() => setActiveModal("add-table")}
                       >
-                        <Ico name="tables" size={24} />
-                        <strong>{t.name}</strong>
-                        <small>
-                          {t.status === "occupied"
-                            ? `${t.guests} guests · In service`
-                            : t.status === "reserved"
-                            ? "Reserved · 1:00 PM"
-                            : "Available"}
-                        </small>
-                      </div>
-                    ))}
-                  </div>
+                        + Add First Table
+                      </button>
+                    </div>
+                  )}
                 </section>
 
                 <section className="card">
@@ -2052,59 +2297,64 @@ export default function SalesPos() {
                     </div>
                     <Ico name="tables" size={18} />
                   </div>
-                  <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "20px", textAlign: "center" }}>
-                    <div style={{ fontSize: "40px" }}>🪑</div>
-                    <div className="section-heading" style={{ marginTop: "6px" }}>
-                      {selectedTable}
+                  {selectedTable ? (
+                    <div>
+                      <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "20px", textAlign: "center" }}>
+                        <div style={{ fontSize: "40px" }}>🪑</div>
+                        <div className="section-heading" style={{ marginTop: "6px" }}>
+                          {selectedTable}
+                        </div>
+                        <div className="caption" style={{ marginTop: "4px" }}>
+                          Dining area · {activeFloor}
+                        </div>
+                      </div>
+                      <div className="line" />
+                      <div className="kv">
+                        <span>Table Status</span>
+                        <b>{tablesList.find((t) => t.name === selectedTable)?.status || "available"}</b>
+                      </div>
+                      <div className="kv">
+                        <span>Guest Capacity</span>
+                        <b>{tablesList.find((t) => t.name === selectedTable)?.guests || 4} guests</b>
+                      </div>
+                      <button
+                        className="btn btn-primary btn-block"
+                        style={{ marginTop: "16px" }}
+                        onClick={() => {
+                          setTable(selectedTable);
+                          setOrderType("Dine in");
+                          navigate("pos");
+                        }}
+                      >
+                        Open Table POS <Ico name="arrow" size={14} />
+                      </button>
+                      <button
+                        className="btn btn-block"
+                        style={{ marginTop: "8px" }}
+                        onClick={() => {
+                          const updated = tablesList.map((it) =>
+                            it.name === selectedTable
+                              ? {
+                                  ...it,
+                                  status: (it.status === "available"
+                                    ? "occupied"
+                                    : it.status === "occupied"
+                                    ? "reserved"
+                                    : "available") as "available" | "occupied" | "reserved",
+                                }
+                              : it
+                          );
+                          setTablesList(updated);
+                          persistState("tables", updated);
+                          showToast(`Toggled table status for ${selectedTable}`);
+                        }}
+                      >
+                        Toggle Status
+                      </button>
                     </div>
-                    <div className="caption" style={{ marginTop: "4px" }}>
-                      Dining area · {activeFloor}
-                    </div>
-                  </div>
-                  <div className="line" />
-                  <div className="kv">
-                    <span>Active order</span>
-                    <b>#PP-1046</b>
-                  </div>
-                  <div className="kv">
-                    <span>Assigned waiter</span>
-                    <b>Tharushi P.</b>
-                  </div>
-                  <div className="kv">
-                    <span>Guest count</span>
-                    <b>4 guests</b>
-                  </div>
-                  <div className="kv">
-                    <span>Approx. bill</span>
-                    <b>LKR 4,850</b>
-                  </div>
-                  <button
-                    className="btn btn-primary btn-block"
-                    style={{ marginTop: "16px" }}
-                    onClick={() => {
-                      setTable(selectedTable);
-                      setOrderType("Dine in");
-                      navigate("pos");
-                    }}
-                  >
-                    Open Table POS <Ico name="arrow" size={14} />
-                  </button>
-                  <button
-                    className="btn btn-block"
-                    style={{ marginTop: "8px" }}
-                    onClick={() => {
-                      setTablesList((prev) =>
-                        prev.map((it) =>
-                          it.name === selectedTable
-                            ? { ...it, status: it.status === "available" ? "occupied" : "available" }
-                            : it
-                        )
-                      );
-                      showToast(`Toggled table status for ${selectedTable}`);
-                    }}
-                  >
-                    Transfer / Merge Table
-                  </button>
+                  ) : (
+                    <div className="empty-box">Select a table from the floor plan to view options.</div>
+                  )}
                 </section>
               </div>
             </div>
@@ -2169,15 +2419,13 @@ export default function SalesPos() {
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Avg. Prep Time</span>
+                    <span className="metric-label">Total Tickets</span>
                     <span className="metric-icon purple">
                       <Ico name="kitchen" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">14 min</div>
-                  <div className="metric-bottom">
-                    <span className="pos">-2 min</span> vs. last shift
-                  </div>
+                  <div className="metric-value">{tickets.length}</div>
+                  <div className="metric-bottom">in current service</div>
                 </div>
               </div>
 
@@ -2228,8 +2476,8 @@ export default function SalesPos() {
                                   t.status === "Ready" ? "btn-success" : "btn-primary"
                                 }`}
                                 onClick={() => {
-                                  setTickets((prev) =>
-                                    prev
+                                  setTickets((prev) => {
+                                    const next = prev
                                       .map((item) => {
                                         if (item.id === t.id) {
                                           if (item.status === "New")
@@ -2240,8 +2488,10 @@ export default function SalesPos() {
                                         }
                                         return item;
                                       })
-                                      .filter(Boolean) as Ticket[]
-                                  );
+                                      .filter(Boolean) as Ticket[];
+                                    persistState("tickets", next);
+                                    return next;
+                                  });
                                   showToast(`Ticket ${t.id} updated`);
                                 }}
                               >
@@ -2276,17 +2526,11 @@ export default function SalesPos() {
                   <div className="page-subtitle">Raw materials, recipe usage, stock alerts and cost tracking</div>
                 </div>
                 <div className="row">
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      setModalItem(products[0]);
-                      setActiveModal("recipe-view");
-                    }}
-                  >
-                    <Ico name="list" /> View Recipes
+                  <button className="btn" onClick={() => setActiveModal("adjust-stock")}>
+                    <Ico name="edit" /> Adjust Stock
                   </button>
-                  <button className="btn btn-primary" onClick={() => setActiveModal("adjust-stock")}>
-                    <Ico name="plus" /> Adjust Stock
+                  <button className="btn btn-primary" onClick={() => setActiveModal("add-ingredient")}>
+                    <Ico name="plus" /> Add Ingredient
                   </button>
                 </div>
               </div>
@@ -2309,7 +2553,9 @@ export default function SalesPos() {
                       <Ico name="card" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 186,450</div>
+                  <div className="metric-value">
+                    {money(ingredients.reduce((acc, i) => acc + i.qty * i.cost, 0))}
+                  </div>
                   <div className="metric-bottom">estimated cost</div>
                 </div>
                 <div className="card metric">
@@ -2324,13 +2570,13 @@ export default function SalesPos() {
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Today’s Waste</span>
+                    <span className="metric-label">Adequate Stock</span>
                     <span className="metric-icon purple">
-                      <Ico name="trash" size={17} />
+                      <Ico name="check" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 1,240</div>
-                  <div className="metric-bottom">recorded logs</div>
+                  <div className="metric-value">{ingredients.filter((a) => a.qty >= a.min).length}</div>
+                  <div className="metric-bottom">in stock</div>
                 </div>
               </div>
 
@@ -2344,40 +2590,46 @@ export default function SalesPos() {
                     <span className="pill good">Auto-deduction active</span>
                   </div>
                   <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Ingredient</th>
-                          <th>Category</th>
-                          <th>In Stock</th>
-                          <th>Reorder At</th>
-                          <th>Unit Cost</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ingredients.map((a) => (
-                          <tr key={a.id}>
-                            <td className="order-id">{a.name}</td>
-                            <td>{a.category}</td>
-                            <td className="bold">
-                              {a.qty} {a.unit}
-                            </td>
-                            <td>
-                              {a.min} {a.unit}
-                            </td>
-                            <td>
-                              {money(a.cost)} / {a.unit}
-                            </td>
-                            <td>
-                              <span className={`pill ${a.qty < a.min ? "bad" : "good"}`}>
-                                {a.qty < a.min ? "Low Stock" : "Available"}
-                              </span>
-                            </td>
+                    {ingredients.length > 0 ? (
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Ingredient</th>
+                            <th>Category</th>
+                            <th>In Stock</th>
+                            <th>Reorder At</th>
+                            <th>Unit Cost</th>
+                            <th>Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {ingredients.map((a) => (
+                            <tr key={a.id}>
+                              <td className="order-id">{a.name}</td>
+                              <td>{a.category}</td>
+                              <td className="bold">
+                                {a.qty} {a.unit}
+                              </td>
+                              <td>
+                                {a.min} {a.unit}
+                              </td>
+                              <td>
+                                {money(a.cost)} / {a.unit}
+                              </td>
+                              <td>
+                                <span className={`pill ${a.qty < a.min ? "bad" : "good"}`}>
+                                  {a.qty < a.min ? "Low Stock" : "Available"}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <div className="empty-box">
+                        No ingredients added to inventory yet. Click &quot;Add Ingredient&quot; above to create raw materials.
+                      </div>
+                    )}
                   </div>
                 </section>
 
@@ -2388,22 +2640,26 @@ export default function SalesPos() {
                       <div className="card-sub">Below minimum stock levels</div>
                     </div>
                   </div>
-                  {ingredients
-                    .filter((a) => a.qty < a.min)
-                    .map((a) => (
-                      <div key={a.id} style={{ padding: "12px 0", borderBottom: "1px solid #f1f5f9" }}>
-                        <div className="row between">
-                          <strong style={{ fontSize: "11px" }}>{a.name}</strong>
-                          <span className="pill bad">Low</span>
+                  {ingredients.filter((a) => a.qty < a.min).length > 0 ? (
+                    ingredients
+                      .filter((a) => a.qty < a.min)
+                      .map((a) => (
+                        <div key={a.id} style={{ padding: "12px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <div className="row between">
+                            <strong style={{ fontSize: "11px" }}>{a.name}</strong>
+                            <span className="pill bad">Low</span>
+                          </div>
+                          <div className="caption" style={{ marginTop: "4px" }}>
+                            {a.qty} {a.unit} available · Min. {a.min} {a.unit}
+                          </div>
+                          <div className="stock-track">
+                            <span style={{ width: `${Math.min(100, (a.qty / Math.max(1, a.min)) * 80)}%` }} />
+                          </div>
                         </div>
-                        <div className="caption" style={{ marginTop: "4px" }}>
-                          {a.qty} {a.unit} available · Min. {a.min} {a.unit}
-                        </div>
-                        <div className="stock-track">
-                          <span style={{ width: `${(a.qty / a.min) * 80}%` }} />
-                        </div>
-                      </div>
-                    ))}
+                      ))
+                  ) : (
+                    <div className="empty-box">All current ingredients are adequately stocked.</div>
+                  )}
                   <button
                     className="btn btn-block"
                     style={{ marginTop: "16px" }}
@@ -2412,28 +2668,6 @@ export default function SalesPos() {
                     Create Purchase Order <Ico name="arrow" size={13} />
                   </button>
                 </section>
-              </div>
-
-              <div className="section-gap card">
-                <div className="card-head">
-                  <div>
-                    <div className="card-title">Recipe-linked Ingredient Usage</div>
-                    <div className="card-sub">Example: Chicken Pizza ingredient deduction</div>
-                  </div>
-                </div>
-                <div className="shortcut-row">
-                  {[
-                    ["Mozzarella", "100 g"],
-                    ["Chicken Breast", "80 g"],
-                    ["Pizza Flour", "200 g"],
-                    ["Tomato Sauce", "50 g"],
-                    ["Onions", "20 g"],
-                  ].map((v) => (
-                    <div key={v[0]} className="shortcut">
-                      <Ico name="check" size={13} /> {v[0]} <b>{v[1]}</b>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
           )}
@@ -2456,12 +2690,14 @@ export default function SalesPos() {
               <div className="metrics" style={{ marginBottom: "20px" }}>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">This Month Purchases</span>
+                    <span className="metric-label">Total Purchases</span>
                     <span className="metric-icon">
                       <Ico name="purchases" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 428,500</div>
+                  <div className="metric-value">
+                    {money(purchases.reduce((a, b) => a + b.amount, 0))}
+                  </div>
                   <div className="metric-bottom">procurement total</div>
                 </div>
                 <div className="card metric">
@@ -2471,8 +2707,8 @@ export default function SalesPos() {
                       <Ico name="orders" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">24</div>
-                  <div className="metric-bottom">this month</div>
+                  <div className="metric-value">{purchases.length}</div>
+                  <div className="metric-bottom">total orders</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
@@ -2481,18 +2717,18 @@ export default function SalesPos() {
                       <Ico name="clock" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">02</div>
+                  <div className="metric-value">{purchases.filter((p) => p.status === "Pending").length}</div>
                   <div className="metric-bottom">awaiting receipt</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Active Suppliers</span>
+                    <span className="metric-label">Received</span>
                     <span className="metric-icon teal">
-                      <Ico name="customers" size={17} />
+                      <Ico name="check" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">08</div>
-                  <div className="metric-bottom">verified vendors</div>
+                  <div className="metric-value">{purchases.filter((p) => p.status === "Received").length}</div>
+                  <div className="metric-bottom">delivered</div>
                 </div>
               </div>
 
@@ -2500,94 +2736,58 @@ export default function SalesPos() {
                 <div className="card-head">
                   <div>
                     <div className="card-title">Purchase Order Register</div>
-                    <div className="card-sub">Recent supplier purchase orders</div>
+                    <div className="card-sub">Supplier purchase orders created from your POS</div>
                   </div>
                   <button className="btn btn-sm" onClick={() => showToast("Exporting Purchase Orders...")}>
                     <Ico name="download" size={13} /> Export
                   </button>
                 </div>
                 <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>PO Number</th>
-                        <th>Supplier</th>
-                        <th>Items</th>
-                        <th>Total</th>
-                        <th>Created</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {purchases.map((p) => (
-                        <tr key={p.id}>
-                          <td className="order-id">{p.id}</td>
-                          <td>{p.supplier}</td>
-                          <td>{p.items} items</td>
-                          <td className="bold">{money(p.amount)}</td>
-                          <td>{p.date}</td>
-                          <td>
-                            <span className={`pill ${p.status === "Received" ? "good" : "warn"}`}>
-                              {p.status}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              className="btn btn-sm"
-                              onClick={() => showToast(`Viewing invoice for ${p.id}`)}
-                            >
-                              View <Ico name="arrow" size={11} />
-                            </button>
-                          </td>
+                  {purchases.length > 0 ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>PO Number</th>
+                          <th>Supplier</th>
+                          <th>Items</th>
+                          <th>Total</th>
+                          <th>Created</th>
+                          <th>Status</th>
+                          <th>Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {purchases.map((p) => (
+                          <tr key={p.id}>
+                            <td className="order-id">{p.id}</td>
+                            <td>{p.supplier}</td>
+                            <td>{p.items} items</td>
+                            <td className="bold">{money(p.amount)}</td>
+                            <td>{p.date}</td>
+                            <td>
+                              <span className={`pill ${p.status === "Received" ? "good" : "warn"}`}>
+                                {p.status}
+                              </span>
+                            </td>
+                            <td>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => showToast(`Viewing purchase details for ${p.id}`)}
+                              >
+                                View <Ico name="arrow" size={11} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="empty-box">
+                      No purchase orders recorded yet. Click &quot;Create Purchase Order&quot; above to log supplier orders.
+                    </div>
+                  )}
                 </div>
               </section>
-
-              <div className="section-gap panel-grid even">
-                <div className="card">
-                  <div className="card-title">Key Suppliers</div>
-                  <div className="card-sub" style={{ marginBottom: "14px" }}>
-                    Regular inventory suppliers
-                  </div>
-                  {[
-                    ["Colombo Fresh Foods", "Vegetables & poultry", "CF"],
-                    ["Dairy Lanka", "Cheese & dairy products", "DL"],
-                    ["Sunrise Suppliers", "Dry goods & packaging", "SS"],
-                  ].map((v) => (
-                    <div key={v[0]} className="row" style={{ padding: "12px 0", borderBottom: "1px solid #f1f5f9" }}>
-                      <div className="avatar">{v[2]}</div>
-                      <div style={{ flex: 1 }}>
-                        <strong style={{ fontSize: "11px" }}>{v[0]}</strong>
-                        <div className="caption">{v[1]}</div>
-                      </div>
-                      <span className="pill good">Active</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="card">
-                  <div className="card-title">Receiving Checklist</div>
-                  <div className="card-sub" style={{ marginBottom: "14px" }}>
-                    Standard operating procedure for incoming items
-                  </div>
-                  {[
-                    "Confirm purchase order & vendor dispatch note",
-                    "Record actual received weights & quantities",
-                    "Check expiration dates & batch condition",
-                    "Update ingredient stock & invoice costs",
-                    "Archive signed receipt into Texzora docs",
-                  ].map((v, i) => (
-                    <label key={i} className="checkbox-row">
-                      <input type="checkbox" defaultChecked={i < 2} />
-                      {v}
-                    </label>
-                  ))}
-                </div>
-              </div>
             </div>
           )}
 
@@ -2609,101 +2809,105 @@ export default function SalesPos() {
               <div className="metrics" style={{ marginBottom: "20px" }}>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Known Customers</span>
+                    <span className="metric-label">Total Customers</span>
                     <span className="metric-icon">
                       <Ico name="customers" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">1,286</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+6.4%</span> this month
+                  <div className="metric-value">{customers.length}</div>
+                  <div className="metric-bottom">registered guests</div>
+                </div>
+                <div className="card metric">
+                  <div className="metric-top">
+                    <span className="metric-label">Lifetime Spend</span>
+                    <span className="metric-icon teal">
+                      <Ico name="card" size={17} />
+                    </span>
                   </div>
+                  <div className="metric-value">
+                    {money(customers.reduce((a, b) => a + b.spent, 0))}
+                  </div>
+                  <div className="metric-bottom">customer purchases</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
                     <span className="metric-label">Repeat Guests</span>
-                    <span className="metric-icon teal">
+                    <span className="metric-icon purple">
                       <Ico name="trend" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">368</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+8.1%</span> this month
-                  </div>
+                  <div className="metric-value">{customers.filter((c) => c.visits > 1).length}</div>
+                  <div className="metric-bottom">returning patrons</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Loyalty Members</span>
-                    <span className="metric-icon purple">
-                      <Ico name="shield" size={17} />
-                    </span>
-                  </div>
-                  <div className="metric-value">425</div>
-                  <div className="metric-bottom">registered</div>
-                </div>
-                <div className="card metric">
-                  <div className="metric-top">
-                    <span className="metric-label">Avg. Guest Spend</span>
+                    <span className="metric-label">Total Visits</span>
                     <span className="metric-icon gold">
-                      <Ico name="card" size={17} />
+                      <Ico name="clock" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 1,610</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+3.2%</span> this month
+                  <div className="metric-value">
+                    {customers.reduce((a, b) => a + b.visits, 0)}
                   </div>
+                  <div className="metric-bottom">recorded visits</div>
                 </div>
               </div>
 
               <section className="card">
                 <div className="card-head">
                   <div>
-                    <div className="card-title">Recent Customers</div>
-                    <div className="card-sub">Active profiles and loyalty balances</div>
+                    <div className="card-title">Customer Directory</div>
+                    <div className="card-sub">Guest loyalty profiles and contact records</div>
                   </div>
                 </div>
                 <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Customer</th>
-                        <th>Phone</th>
-                        <th>Visits</th>
-                        <th>Lifetime Spend</th>
-                        <th>Last Visit</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {customers.map((c, i) => (
-                        <tr key={i}>
-                          <td>
-                            <div className="person-row">
-                              <div className="avatar" style={{ background: c.color }}>
-                                {c.initial}
-                              </div>
-                              <strong>{c.name}</strong>
-                            </div>
-                          </td>
-                          <td>{c.phone}</td>
-                          <td>{c.visits}</td>
-                          <td className="bold">{money(c.spent)}</td>
-                          <td>{c.last}</td>
-                          <td>
-                            <button
-                              className="btn btn-sm"
-                              onClick={() => {
-                                setViewCustomerDetails(c);
-                                setActiveModal("customer-detail");
-                              }}
-                            >
-                              View Profile
-                            </button>
-                          </td>
+                  {customers.length > 0 ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Customer</th>
+                          <th>Phone</th>
+                          <th>Visits</th>
+                          <th>Lifetime Spend</th>
+                          <th>Last Visit</th>
+                          <th>Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {customers.map((c, i) => (
+                          <tr key={i}>
+                            <td>
+                              <div className="person-row">
+                                <div className="avatar" style={{ background: c.color }}>
+                                  {c.initial}
+                                </div>
+                                <strong>{c.name}</strong>
+                              </div>
+                            </td>
+                            <td>{c.phone}</td>
+                            <td>{c.visits}</td>
+                            <td className="bold">{money(c.spent)}</td>
+                            <td>{c.last}</td>
+                            <td>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => {
+                                  setViewCustomerDetails(c);
+                                  setActiveModal("customer-detail");
+                                }}
+                              >
+                                View Profile
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="empty-box">
+                      No customer profiles added yet. Click &quot;Add Customer&quot; above to register your guests.
+                    </div>
+                  )}
                 </div>
               </section>
             </div>
@@ -2738,7 +2942,7 @@ export default function SalesPos() {
                     </span>
                   </div>
                   <div className="metric-value">{staff.length}</div>
-                  <div className="metric-bottom">all restaurant staff</div>
+                  <div className="metric-bottom">registered accounts</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
@@ -2752,23 +2956,25 @@ export default function SalesPos() {
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">Custom Roles</span>
+                    <span className="metric-label">Roles</span>
                     <span className="metric-icon purple">
                       <Ico name="shield" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">05</div>
-                  <div className="metric-bottom">role profiles</div>
+                  <div className="metric-value">
+                    {Array.from(new Set(staff.map((s) => s.role))).length || 1}
+                  </div>
+                  <div className="metric-bottom">assigned profiles</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
-                    <span className="metric-label">On Shift</span>
+                    <span className="metric-label">Branch</span>
                     <span className="metric-icon gold">
                       <Ico name="clock" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">04</div>
-                  <div className="metric-bottom">currently active</div>
+                  <div className="metric-value">{branch ? "Active" : "Main"}</div>
+                  <div className="metric-bottom">current location</div>
                 </div>
               </div>
 
@@ -2776,108 +2982,60 @@ export default function SalesPos() {
                 <div className="card-head">
                   <div>
                     <div className="card-title">Staff Accounts</div>
-                    <div className="card-sub">Every staff member has a secure login and role profile</div>
+                    <div className="card-sub">Staff members with login privileges and role access</div>
                   </div>
                 </div>
                 <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Employee</th>
-                        <th>Role</th>
-                        <th>Account Status</th>
-                        <th>Last Login</th>
-                        <th>Permissions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {staff.map((p, i) => (
-                        <tr key={i}>
-                          <td>
-                            <div className="person-row">
-                              <div className="avatar" style={{ background: p.color }}>
-                                {p.initial}
-                              </div>
-                              <div>
-                                <strong>{p.name}</strong>
-                                <small>{p.email}</small>
-                              </div>
-                            </div>
-                          </td>
-                          <td>
-                            <span className="role-chip">{p.role}</span>
-                          </td>
-                          <td>
-                            <span className="pill good">{p.status}</span>
-                          </td>
-                          <td>{["10:24 AM", "09:45 AM", "11:18 AM", "10:53 AM", "11:04 AM"][i % 5]}</td>
-                          <td>
-                            <button
-                              className="btn btn-sm"
-                              onClick={() => {
-                                setStaffModalIndex(i);
-                                setActiveModal("manage-staff");
-                              }}
-                            >
-                              Manage Access <Ico name="arrow" size={12} />
-                            </button>
-                          </td>
+                  {staff.length > 0 ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Employee</th>
+                          <th>Role</th>
+                          <th>Account Status</th>
+                          <th>Permissions</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section className="card section-gap">
-                <div className="card-head">
-                  <div>
-                    <div className="card-title">Role Permission Matrix</div>
-                    <div className="card-sub">Configurable permissions matrix</div>
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Permission</th>
-                        <th>Owner</th>
-                        <th>Manager</th>
-                        <th>Cashier</th>
-                        <th>Waiter</th>
-                        <th>Kitchen</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        ["Create & edit orders", true, true, true, true, false],
-                        ["Accept payments", true, true, true, false, false],
-                        ["Void & refund transactions", true, true, false, false, false],
-                        ["Manage menu & pricing", true, true, false, false, false],
-                        ["Manage ingredients & stock", true, true, false, false, true],
-                        ["View financial reports", true, true, false, false, false],
-                        ["Manage staff accounts", true, true, false, false, false],
-                        ["Manage subscriptions", true, false, false, false, false],
-                      ].map((r, idx) => (
-                        <tr key={idx}>
-                          <td className="bold">{r[0]}</td>
-                          {r.slice(1).map((b, bi) => (
-                            <td key={bi}>
-                              {b ? (
-                                <span style={{ color: "#10b981" }}>
-                                  <Ico name="check" size={16} />
-                                </span>
-                              ) : (
-                                <span style={{ color: "#cbd5e1" }}>
-                                  <Ico name="minus" size={16} />
-                                </span>
-                              )}
+                      </thead>
+                      <tbody>
+                        {staff.map((p, i) => (
+                          <tr key={i}>
+                            <td>
+                              <div className="person-row">
+                                <div className="avatar" style={{ background: p.color }}>
+                                  {p.initial}
+                                </div>
+                                <div>
+                                  <strong>{p.name}</strong>
+                                  <small>{p.email}</small>
+                                </div>
+                              </div>
                             </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            <td>
+                              <span className="role-chip">{p.role}</span>
+                            </td>
+                            <td>
+                              <span className="pill good">{p.status}</span>
+                            </td>
+                            <td>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => {
+                                  setStaffModalIndex(i);
+                                  setActiveModal("manage-staff");
+                                }}
+                              >
+                                Manage Access <Ico name="arrow" size={12} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="empty-box">
+                      No staff accounts created yet. Click &quot;Add Staff Member&quot; to invite cashiers, managers, and waiters.
+                    </div>
+                  )}
                 </div>
               </section>
             </div>
@@ -2903,7 +3061,7 @@ export default function SalesPos() {
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
-                  <button className="btn" onClick={() => showToast("Downloading PDF Sales Report...")}>
+                  <button className="btn" onClick={() => showToast("Exporting Sales Report...")}>
                     <Ico name="download" /> Export Report
                   </button>
                 </div>
@@ -2917,34 +3075,18 @@ export default function SalesPos() {
                       <Ico name="trend" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 584,250</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+14.6%</span> vs. previous period
-                  </div>
-                </div>
-                <div className="card metric">
-                  <div className="metric-top">
-                    <span className="metric-label">Net Revenue</span>
-                    <span className="metric-icon teal">
-                      <Ico name="card" size={17} />
-                    </span>
-                  </div>
-                  <div className="metric-value">LKR 531,140</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+12.1%</span> after charges
-                  </div>
+                  <div className="metric-value">{money(totalSalesRevenue)}</div>
+                  <div className="metric-bottom">recorded revenue</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
                     <span className="metric-label">Transactions</span>
-                    <span className="metric-icon purple">
+                    <span className="metric-icon teal">
                       <Ico name="receipt" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">438</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+9.3%</span> vs. previous period
-                  </div>
+                  <div className="metric-value">{completedOrdersCount}</div>
+                  <div className="metric-bottom">paid tickets</div>
                 </div>
                 <div className="card metric">
                   <div className="metric-top">
@@ -2953,10 +3095,18 @@ export default function SalesPos() {
                       <Ico name="pos" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">LKR 1,334</div>
-                  <div className="metric-bottom">
-                    <span className="pos">+4.6%</span> vs. previous period
+                  <div className="metric-value">{money(avgOrderValue)}</div>
+                  <div className="metric-bottom">per ticket</div>
+                </div>
+                <div className="card metric">
+                  <div className="metric-top">
+                    <span className="metric-label">Menu Items</span>
+                    <span className="metric-icon purple">
+                      <Ico name="menu" size={17} />
+                    </span>
                   </div>
+                  <div className="metric-value">{products.length}</div>
+                  <div className="metric-bottom">active catalogue</div>
                 </div>
               </div>
 
@@ -2968,7 +3118,7 @@ export default function SalesPos() {
                       <div className="card-sub">{analyticsPeriod} · Live reporting figures</div>
                     </div>
                     <span className="pill good">
-                      <Ico name="trend" size={12} /> +14.6% growth
+                      <Ico name="trend" size={12} /> Active
                     </span>
                   </div>
                   <svg className="chart" viewBox="0 0 790 215" preserveAspectRatio="none">
@@ -3004,8 +3154,8 @@ export default function SalesPos() {
                 <section className="card">
                   <div className="card-head">
                     <div>
-                      <div className="card-title">Revenue by Payment</div>
-                      <div className="card-sub">Cash, card and digital methods</div>
+                      <div className="card-title">Revenue by Order Type</div>
+                      <div className="card-sub">Distribution of sales</div>
                     </div>
                   </div>
                   <div className="row" style={{ justifyContent: "center", flexWrap: "wrap" }}>
@@ -3017,15 +3167,15 @@ export default function SalesPos() {
                       }}
                     >
                       <div className="donut-center">
-                        <strong>438</strong>
-                        <small>Payments</small>
+                        <strong>{orders.length}</strong>
+                        <small>Total Sales</small>
                       </div>
                     </div>
                     <div style={{ flex: 1, minWidth: "100px" }}>
                       {[
-                        ["Cash", "52%", "#2563eb"],
-                        ["Card", "36%", "#10b981"],
-                        ["Other", "12%", "#f59e0b"],
+                        ["Dine in", `${orders.filter((o) => o.type === "Dine in").length}`, "#2563eb"],
+                        ["Takeaway", `${orders.filter((o) => o.type === "Takeaway").length}`, "#10b981"],
+                        ["Counter", `${orders.filter((o) => o.type === "Counter").length}`, "#f59e0b"],
                       ].map((x) => (
                         <div key={x[0]} className="legend-item">
                           <span>
@@ -3036,60 +3186,6 @@ export default function SalesPos() {
                         </div>
                       ))}
                     </div>
-                  </div>
-                </section>
-              </div>
-
-              <div className="panel-grid even section-gap">
-                <section className="card">
-                  <div className="card-head">
-                    <div>
-                      <div className="card-title">Top Selling Menu Items</div>
-                      <div className="card-sub">Ranked by unit velocity</div>
-                    </div>
-                  </div>
-                  <div className="progress-list">
-                    {[
-                      ["Chicken Pizza", 86, 100],
-                      ["Classic Beef Burger", 62, 74],
-                      ["Iced Coffee", 57, 68],
-                      ["Crispy Chicken Burger", 43, 52],
-                      ["French Fries", 29, 34],
-                    ].map((t) => (
-                      <div key={t[0]}>
-                        <div className="header">
-                          <b>{t[0]}</b>
-                          <span className="caption">{t[1]} sold</span>
-                        </div>
-                        <div className="bar">
-                          <span style={{ width: `${t[2]}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="card">
-                  <div className="card-title">Profitability Snapshot</div>
-                  <div className="card-sub" style={{ marginBottom: "12px" }}>
-                    Operational estimates for this period
-                  </div>
-                  <div className="line" />
-                  {[
-                    ["Gross revenue", "LKR 584,250"],
-                    ["Discounts", "− LKR 18,950"],
-                    ["Ingredient cost estimate", "− LKR 186,450"],
-                    ["Operating costs (estimate)", "− LKR 120,000"],
-                  ].map((t) => (
-                    <div key={t[0]} className="kv">
-                      <span>{t[0]}</span>
-                      <b>{t[1]}</b>
-                    </div>
-                  ))}
-                  <div className="line" />
-                  <div className="row between">
-                    <strong>Estimated contribution</strong>
-                    <strong style={{ fontSize: "20px", color: "#059669" }}>LKR 258,850</strong>
                   </div>
                 </section>
               </div>
@@ -3107,7 +3203,7 @@ export default function SalesPos() {
                   <div className="page-subtitle">Let guests view menu and order from their phone</div>
                 </div>
                 <div className="row">
-                  <button className="btn btn-primary" onClick={() => showToast("Preparing zip download of high-res table QR codes")}>
+                  <button className="btn btn-primary" onClick={() => showToast("Preparing zip download of table QR codes")}>
                     <Ico name="download" /> Download QR Codes
                   </button>
                 </div>
@@ -3121,25 +3217,34 @@ export default function SalesPos() {
                       <div className="card-sub">Unique dine-in QR links generated for each table</div>
                     </div>
                   </div>
-                  <div className="floor-grid">
-                    {Array.from({ length: 8 }, (_, i) => (
-                      <button
-                        key={i}
-                        className="food-card"
-                        style={{ textAlign: "center", padding: "16px" }}
-                        onClick={() => {
-                          setSelectedTable(`Table ${String(i + 1).padStart(2, "0")}`);
-                          setActiveModal("qr-preview");
-                        }}
-                      >
-                        <div style={{ display: "grid", placeItems: "center", padding: "14px", background: "#f8fafc", borderRadius: "9px" }}>
-                          <Ico name="qr" size={46} />
-                        </div>
-                        <b>Table {String(i + 1).padStart(2, "0")}</b>
-                        <small>Click to Preview QR</small>
+                  {tablesList.length > 0 ? (
+                    <div className="floor-grid">
+                      {tablesList.map((t) => (
+                        <button
+                          key={t.name}
+                          className="food-card"
+                          style={{ textAlign: "center", padding: "16px" }}
+                          onClick={() => {
+                            setSelectedTable(t.name);
+                            setActiveModal("qr-preview");
+                          }}
+                        >
+                          <div style={{ display: "grid", placeItems: "center", padding: "14px", background: "#f8fafc", borderRadius: "9px" }}>
+                            <Ico name="qr" size={46} />
+                          </div>
+                          <b>{t.name}</b>
+                          <small>Click to Preview QR</small>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="empty-box">
+                      No tables created yet.{" "}
+                      <button className="btn btn-primary btn-sm" onClick={() => setActiveModal("add-table")}>
+                        + Add First Table
                       </button>
-                    ))}
-                  </div>
+                    </div>
+                  )}
                 </section>
 
                 <section className="card">
@@ -3219,15 +3324,15 @@ export default function SalesPos() {
                     <div className="form-grid">
                       <div className="field">
                         <label>Restaurant Name</label>
-                        <input className="input" defaultValue={member?.restaurantName || "Pizza Palace"} />
+                        <input className="input" defaultValue={member?.restaurantName || (slug ? slug.toUpperCase() : "")} />
                       </div>
                       <div className="field">
                         <label>Business Phone</label>
-                        <input className="input" defaultValue="011 234 5678" />
+                        <input className="input" placeholder="011 XXX XXXX" />
                       </div>
                       <div className="field wide">
                         <label>Restaurant Address</label>
-                        <input className="input" defaultValue="No. 42, Galle Road, Colombo 03, Sri Lanka" />
+                        <input className="input" placeholder="Enter physical restaurant branch address" />
                       </div>
                       <div className="field">
                         <label>Operating Currency</label>
@@ -3291,34 +3396,6 @@ export default function SalesPos() {
                       </div>
                     </div>
                   </section>
-
-                  <section className="card">
-                    <div className="card-title">Printing & Kitchen Routing</div>
-                    <div className="card-sub" style={{ marginBottom: "12px" }}>
-                      Direct ESC/POS receipt & KOT printers
-                    </div>
-                    <div className="settings-option">
-                      <div>
-                        <strong>Front Counter Receipt Printer</strong>
-                        <small>80 mm thermal · IP 192.168.1.100</small>
-                      </div>
-                      <span className="pill good">Connected</span>
-                    </div>
-                    <div className="settings-option">
-                      <div>
-                        <strong>Hot Kitchen KOT Printer</strong>
-                        <small>Kitchen order tickets · IP 192.168.1.101</small>
-                      </div>
-                      <span className="pill good">Connected</span>
-                    </div>
-                    <div className="settings-option">
-                      <div>
-                        <strong>Automatic Kitchen Order Tickets</strong>
-                        <small>Route items to kitchen upon order submission</small>
-                      </div>
-                      <span className="switch on" />
-                    </div>
-                  </section>
                 </div>
 
                 <aside>
@@ -3328,7 +3405,7 @@ export default function SalesPos() {
                     <div className="line" />
                     <div className="kv">
                       <span>Restaurant</span>
-                      <strong>{member?.restaurantName || "Pizza Palace"}</strong>
+                      <strong>{member?.restaurantName || (slug ? slug.toUpperCase() : "My Restaurant")}</strong>
                     </div>
                     <div className="kv">
                       <span>Slug</span>
@@ -3336,7 +3413,7 @@ export default function SalesPos() {
                     </div>
                     <div className="kv">
                       <span>Active Branch</span>
-                      <strong>Colombo Main</strong>
+                      <strong>{branch ? "Branch Connected" : "Main"}</strong>
                     </div>
                     <div className="kv">
                       <span>Subscription</span>
@@ -3345,24 +3422,6 @@ export default function SalesPos() {
                     <div className="line" />
                     <div style={{ fontSize: "11px", color: "var(--brand)", wordBreak: "break-all" }}>
                       <Ico name="globe" size={13} /> &nbsp; {slug}.restaurantpos.texzora.cloud
-                    </div>
-                  </div>
-
-                  <div className="card section-gap">
-                    <div className="card-title">Account Security</div>
-                    <div className="settings-option">
-                      <div>
-                        <strong>Require Owner MFA</strong>
-                        <small>Protect administrator sign-ins</small>
-                      </div>
-                      <span className="switch on" />
-                    </div>
-                    <div className="settings-option">
-                      <div>
-                        <strong>Financial Audit Trail</strong>
-                        <small>Record all voids and refunds</small>
-                      </div>
-                      <span className="switch on" />
                     </div>
                   </div>
                 </aside>
@@ -3392,7 +3451,7 @@ export default function SalesPos() {
             <div className="row" style={{ alignItems: "flex-start", gap: "16px" }}>
               <div style={{ width: "130px", flexShrink: 0 }}>
                 <div className="food-visual" style={{ background: modalItem.color || "#eff6ff" }}>
-                  <span>{modalItem.emoji || "🍕"}</span>
+                  <span>{modalItem.emoji || "🍽️"}</span>
                 </div>
               </div>
               <div style={{ flex: 1 }}>
@@ -3400,7 +3459,7 @@ export default function SalesPos() {
                   {money(modalItem.price)}
                 </div>
                 <p className="caption" style={{ lineHeight: 1.5, margin: "6px 0 10px" }}>
-                  {modalItem.description}
+                  {modalItem.description || "Freshly prepared to order."}
                 </p>
                 <span className="pill good">Available</span>
               </div>
@@ -3410,9 +3469,8 @@ export default function SalesPos() {
               Add-ons & Special Requests
             </div>
             {[
-              ["Extra cheese", 250],
-              ["Extra chicken", 400],
-              ["No onions", 0],
+              ["Special Request / Extra", 0],
+              ["Portion Upgrade", 150],
             ].map(([label, price], i) => (
               <label key={i} className="settings-option">
                 <div>
@@ -3438,9 +3496,8 @@ export default function SalesPos() {
                 className="btn btn-primary"
                 onClick={() => {
                   const mods = [
-                    ["Extra cheese", 250],
-                    ["Extra chicken", 400],
-                    ["No onions", 0],
+                    ["Special Request / Extra", 0],
+                    ["Portion Upgrade", 150],
                   ]
                     .filter(([label]) => modalModifiers.includes(label as string))
                     .map(([label, price]) => ({ label: label as string, price: Number(price) }));
@@ -3456,7 +3513,65 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 2. Discount Modal */}
+      {/* 2. Add Category Modal */}
+      {activeModal === "add-category" && (
+        <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
+          <div className="modal">
+            <div className="modal-head">
+              <div>
+                <h2>Create Menu Category</h2>
+                <div className="card-sub">Group items into menus (e.g. Beverages, Mains, Desserts)</div>
+              </div>
+              <button className="icon-btn" onClick={() => setActiveModal(null)}>
+                <Ico name="close" />
+              </button>
+            </div>
+            <div className="field">
+              <label>Category Name *</label>
+              <input className="input" id="new-cat-name" placeholder="e.g. Seafood, Hot Drinks, Pizza" />
+            </div>
+            <div className="modal-footer">
+              <button className="btn" onClick={() => setActiveModal(null)}>
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  const name = (document.getElementById("new-cat-name") as HTMLInputElement)?.value.trim();
+                  if (!name) return showToast("Enter category name");
+                  let created: Category | null = null;
+                  try {
+                    if (branch) {
+                      created = await request("menu/categories", {
+                        name,
+                        archived: false,
+                        version: 0,
+                      });
+                    }
+                  } catch {
+                    // Local fallback
+                  }
+                  const newCategory: Category = created || {
+                    id: `cat-${Date.now()}`,
+                    name,
+                    archived: false,
+                    version: 0,
+                  };
+                  const updated = [...categories, newCategory];
+                  setCategories(updated);
+                  persistState("categories", updated);
+                  setActiveModal(null);
+                  showToast(`Category ${name} created`);
+                }}
+              >
+                Create Category
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Discount Modal */}
       {activeModal === "discount" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3475,7 +3590,7 @@ export default function SalesPos() {
                 value={discountPercent}
                 onChange={(e) => setDiscountPercent(Number(e.target.value))}
               >
-                {[0, 5, 10, 15, 20].map((v) => (
+                {[0, 5, 10, 15, 20, 25, 50].map((v) => (
                   <option key={v} value={v}>
                     {v}% Discount
                   </option>
@@ -3500,7 +3615,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 3. Checkout Modal */}
+      {/* 4. Checkout Modal */}
       {activeModal === "checkout" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3563,7 +3678,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 4. Thermal Receipt Modal */}
+      {/* 5. Thermal Receipt Modal */}
       {activeModal === "receipt" && activeReceipt && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3578,12 +3693,8 @@ export default function SalesPos() {
             </div>
 
             <div className="receipt">
-              <h3>🍽️ {member?.restaurantName || "PIZZA PALACE"}</h3>
-              <p>
-                Colombo · Restaurant & Cafe
-                <br />
-                TAX INVOICE / RECEIPT
-              </p>
+              <h3>🍽️ {member?.restaurantName || (slug ? slug.toUpperCase() : "RESTAURANT")}</h3>
+              <p>TAX INVOICE / RECEIPT</p>
               <hr />
               <div className="kv">
                 <span>Order #</span>
@@ -3591,7 +3702,7 @@ export default function SalesPos() {
               </div>
               <div className="kv">
                 <span>Date</span>
-                <b>23 Oct 2026</b>
+                <b>Today</b>
               </div>
               <div className="kv">
                 <span>Table / Type</span>
@@ -3648,7 +3759,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 5. View Order Details Modal */}
+      {/* 6. View Order Details Modal */}
       {activeModal === "view-order" && viewOrderDetails && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3694,44 +3805,21 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 6. View Recipe Modal */}
+      {/* 7. View Recipe Modal */}
       {activeModal === "recipe-view" && modalItem && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
             <div className="modal-head">
               <div>
                 <h2>Recipe · {modalItem.name}</h2>
-                <div className="card-sub">Required ingredient quantities per serving</div>
+                <div className="card-sub">Ingredient requirements per serving</div>
               </div>
               <button className="icon-btn" onClick={() => setActiveModal(null)}>
                 <Ico name="close" />
               </button>
             </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Ingredient</th>
-                    <th>Quantity</th>
-                    <th>Est. Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["Pizza Flour", "200 g", "90"],
-                    ["Chicken Breast", "80 g", "132"],
-                    ["Mozzarella Cheese", "100 g", "290"],
-                    ["Tomato Sauce", "50 g", "45"],
-                    ["Onions", "20 g", "8"],
-                  ].map((t) => (
-                    <tr key={t[0]}>
-                      <td>{t[0]}</td>
-                      <td>{t[1]}</td>
-                      <td>LKR {t[2]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="info-strip">
+              <Ico name="info" /> Ingredients are deducted from inventory as orders are completed.
             </div>
             <div className="modal-footer">
               <button className="btn btn-primary" onClick={() => setActiveModal(null)}>
@@ -3742,7 +3830,159 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 7. Stock Adjustment Modal */}
+      {/* 8. Add Dining Table Modal */}
+      {activeModal === "add-table" && (
+        <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
+          <div className="modal">
+            <div className="modal-head">
+              <div>
+                <h2>Add Dining Table</h2>
+                <div className="card-sub">Configure a new seating table for floor orders</div>
+              </div>
+              <button className="icon-btn" onClick={() => setActiveModal(null)}>
+                <Ico name="close" />
+              </button>
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label>Table Name *</label>
+                <input
+                  className="input"
+                  id="table-name-in"
+                  placeholder={`Table ${String(tablesList.length + 1).padStart(2, "0")}`}
+                  defaultValue={`Table ${String(tablesList.length + 1).padStart(2, "0")}`}
+                />
+              </div>
+              <div className="field">
+                <label>Floor *</label>
+                <select id="table-floor-in" defaultValue={activeFloor}>
+                  <option value="Ground Floor">Ground Floor</option>
+                  <option value="Upper Floor">Upper Floor</option>
+                  <option value="Outdoor">Outdoor</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Guest Capacity</label>
+                <input className="input" type="number" id="table-seats-in" defaultValue="4" min="1" />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn" onClick={() => setActiveModal(null)}>
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  const name = (document.getElementById("table-name-in") as HTMLInputElement)?.value.trim();
+                  const flr = (document.getElementById("table-floor-in") as HTMLSelectElement)?.value;
+                  const guests = Number((document.getElementById("table-seats-in") as HTMLInputElement)?.value) || 4;
+                  if (!name) return showToast("Enter table name");
+                  const newTable: TableRecord = {
+                    id: `tbl-${Date.now()}`,
+                    name,
+                    floor: flr,
+                    status: "available",
+                    guests,
+                  };
+                  const updated = [...tablesList, newTable];
+                  setTablesList(updated);
+                  persistState("tables", updated);
+                  if (!selectedTable) setSelectedTable(name);
+                  if (!table) setTable(name);
+                  setActiveModal(null);
+                  showToast(`${name} added to ${flr}`);
+                }}
+              >
+                Create Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 9. Add Ingredient Modal */}
+      {activeModal === "add-ingredient" && (
+        <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
+          <div className="modal">
+            <div className="modal-head">
+              <div>
+                <h2>Add Raw Material / Ingredient</h2>
+                <div className="card-sub">Track stock counts and reorder thresholds</div>
+              </div>
+              <button className="icon-btn" onClick={() => setActiveModal(null)}>
+                <Ico name="close" />
+              </button>
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label>Ingredient Name *</label>
+                <input className="input" id="ing-name-in" placeholder="e.g. Mozzarella Cheese, Flour" />
+              </div>
+              <div className="field">
+                <label>Category</label>
+                <input className="input" id="ing-cat-in" placeholder="Dairy, Protein, Produce, Dry Goods" />
+              </div>
+              <div className="field">
+                <label>Initial Stock Qty</label>
+                <input className="input" type="number" id="ing-qty-in" defaultValue="10" step="0.1" />
+              </div>
+              <div className="field">
+                <label>Unit of Measurement</label>
+                <select id="ing-unit-in">
+                  <option value="kg">kg</option>
+                  <option value="g">g</option>
+                  <option value="L">L</option>
+                  <option value="ml">ml</option>
+                  <option value="pcs">pcs</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Reorder Alert Minimum</label>
+                <input className="input" type="number" id="ing-min-in" defaultValue="5" step="0.1" />
+              </div>
+              <div className="field">
+                <label>Estimated Cost Per Unit (LKR)</label>
+                <input className="input" type="number" id="ing-cost-in" defaultValue="500" />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn" onClick={() => setActiveModal(null)}>
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  const name = (document.getElementById("ing-name-in") as HTMLInputElement)?.value.trim();
+                  const cat = (document.getElementById("ing-cat-in") as HTMLInputElement)?.value.trim() || "General";
+                  const qty = Number((document.getElementById("ing-qty-in") as HTMLInputElement)?.value) || 0;
+                  const unit = (document.getElementById("ing-unit-in") as HTMLSelectElement)?.value;
+                  const min = Number((document.getElementById("ing-min-in") as HTMLInputElement)?.value) || 0;
+                  const cost = Number((document.getElementById("ing-cost-in") as HTMLInputElement)?.value) || 0;
+                  if (!name) return showToast("Enter ingredient name");
+                  const newIng: Ingredient = {
+                    id: `ing-${Date.now()}`,
+                    name,
+                    category: cat,
+                    qty,
+                    unit,
+                    min,
+                    cost,
+                  };
+                  const updated = [...ingredients, newIng];
+                  setIngredients(updated);
+                  persistState("ingredients", updated);
+                  setActiveModal(null);
+                  showToast(`${name} added to inventory`);
+                }}
+              >
+                Add to Inventory
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 10. Stock Adjustment Modal */}
       {activeModal === "adjust-stock" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3755,52 +3995,60 @@ export default function SalesPos() {
                 <Ico name="close" />
               </button>
             </div>
-            <div className="form-grid">
-              <div className="field wide">
-                <label>Ingredient</label>
-                <select id="adj-item">
-                  {ingredients.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
-                  ))}
-                </select>
+            {ingredients.length > 0 ? (
+              <div className="form-grid">
+                <div className="field wide">
+                  <label>Ingredient</label>
+                  <select id="adj-item">
+                    {ingredients.map((a) => (
+                      <option key={a.id} value={a.id}>{a.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Quantity (+ received / − used)</label>
+                  <input className="input" type="number" id="adj-qty" defaultValue="5" step="0.1" />
+                </div>
+                <div className="field">
+                  <label>Reason</label>
+                  <select id="adj-reason">
+                    <option>Stock received</option>
+                    <option>Count correction</option>
+                    <option>Waste adjustment</option>
+                  </select>
+                </div>
               </div>
-              <div className="field">
-                <label>Quantity (+ received / − used)</label>
-                <input className="input" type="number" id="adj-qty" defaultValue="3" step="0.1" />
-              </div>
-              <div className="field">
-                <label>Reason</label>
-                <select id="adj-reason">
-                  <option>Stock received</option>
-                  <option>Count correction</option>
-                  <option>Waste adjustment</option>
-                </select>
-              </div>
-            </div>
+            ) : (
+              <div className="empty-box">No ingredients in inventory. Add an ingredient first.</div>
+            )}
             <div className="modal-footer">
               <button className="btn" onClick={() => setActiveModal(null)}>
                 Cancel
               </button>
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  const sel = (document.getElementById("adj-item") as HTMLSelectElement)?.value;
-                  const qty = Number((document.getElementById("adj-qty") as HTMLInputElement)?.value) || 0;
-                  setIngredients((prev) =>
-                    prev.map((it) => (it.id === Number(sel) ? { ...it, qty: +(it.qty + qty).toFixed(2) } : it))
-                  );
-                  setActiveModal(null);
-                  showToast("Stock adjustment recorded in inventory");
-                }}
-              >
-                Save Adjustment
-              </button>
+              {ingredients.length > 0 && (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const sel = (document.getElementById("adj-item") as HTMLSelectElement)?.value;
+                    const qty = Number((document.getElementById("adj-qty") as HTMLInputElement)?.value) || 0;
+                    const updated = ingredients.map((it) =>
+                      String(it.id) === String(sel) ? { ...it, qty: +(it.qty + qty).toFixed(2) } : it
+                    );
+                    setIngredients(updated);
+                    persistState("ingredients", updated);
+                    setActiveModal(null);
+                    showToast("Stock adjustment recorded in inventory");
+                  }}
+                >
+                  Save Adjustment
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* 8. Create Purchase Order Modal */}
+      {/* 11. Create Purchase Order Modal */}
       {activeModal === "create-po" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3815,16 +4063,12 @@ export default function SalesPos() {
             </div>
             <div className="form-grid">
               <div className="field wide">
-                <label>Supplier</label>
-                <select id="po-vendor">
-                  <option>Colombo Fresh Foods</option>
-                  <option>Dairy Lanka</option>
-                  <option>Sunrise Suppliers</option>
-                </select>
+                <label>Supplier / Vendor Name *</label>
+                <input className="input" id="po-vendor" placeholder="e.g. Fresh Foods Ltd" />
               </div>
               <div className="field">
                 <label>Total Estimated Cost (LKR)</label>
-                <input className="input" type="number" id="po-total" defaultValue="14500" />
+                <input className="input" type="number" id="po-total" defaultValue="15000" />
               </div>
               <div className="field">
                 <label>Items count</label>
@@ -3838,18 +4082,21 @@ export default function SalesPos() {
               <button
                 className="btn btn-primary"
                 onClick={() => {
-                  const vendor = (document.getElementById("po-vendor") as HTMLSelectElement)?.value;
+                  const vendor = (document.getElementById("po-vendor") as HTMLInputElement)?.value.trim();
                   const total = Number((document.getElementById("po-total") as HTMLInputElement)?.value) || 0;
                   const items = Number((document.getElementById("po-count") as HTMLInputElement)?.value) || 0;
+                  if (!vendor) return showToast("Enter vendor name");
                   const newPo: PurchaseOrder = {
-                    id: `PO-${String(25 + purchases.length).padStart(4, "0")}`,
+                    id: `PO-${String(1001 + purchases.length).padStart(4, "0")}`,
                     supplier: vendor,
                     items,
                     amount: total,
-                    date: "Oct 23, 2026",
+                    date: "Today",
                     status: "Pending",
                   };
-                  setPurchases([newPo, ...purchases]);
+                  const updated = [newPo, ...purchases];
+                  setPurchases(updated);
+                  persistState("purchases", updated);
                   setActiveModal(null);
                   showToast(`Created purchase order ${newPo.id}`);
                 }}
@@ -3861,7 +4108,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 9. Add Customer Modal */}
+      {/* 12. Add Customer Modal */}
       {activeModal === "add-customer" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3876,7 +4123,7 @@ export default function SalesPos() {
             </div>
             <div className="form-grid">
               <div className="field">
-                <label>Customer Name</label>
+                <label>Customer Name *</label>
                 <input className="input" id="cust-name-input" placeholder="Full name" />
               </div>
               <div className="field">
@@ -3894,18 +4141,19 @@ export default function SalesPos() {
                   const name = (document.getElementById("cust-name-input") as HTMLInputElement)?.value.trim();
                   const phone = (document.getElementById("cust-phone-input") as HTMLInputElement)?.value.trim();
                   if (!name) return showToast("Customer name is required");
-                  setCustomers([
-                    {
-                      name,
-                      phone: phone || "—",
-                      visits: 1,
-                      spent: 0,
-                      last: "Today",
-                      initial: name.slice(0, 2).toUpperCase(),
-                      color: "#dbeafe",
-                    },
-                    ...customers,
-                  ]);
+                  const newCust: Customer = {
+                    id: `cust-${Date.now()}`,
+                    name,
+                    phone: phone || "—",
+                    visits: 1,
+                    spent: 0,
+                    last: "Today",
+                    initial: name.slice(0, 2).toUpperCase(),
+                    color: "#dbeafe",
+                  };
+                  const updated = [newCust, ...customers];
+                  setCustomers(updated);
+                  persistState("customers", updated);
                   setActiveModal(null);
                   showToast(`Customer ${name} added`);
                 }}
@@ -3917,7 +4165,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 10. Customer Detail Modal */}
+      {/* 13. Customer Detail Modal */}
       {activeModal === "customer-detail" && viewCustomerDetails && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3955,7 +4203,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 11. Add Staff Modal */}
+      {/* 14. Add Staff Modal */}
       {activeModal === "add-staff" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -3970,11 +4218,11 @@ export default function SalesPos() {
             </div>
             <div className="form-grid">
               <div className="field">
-                <label>Full Name</label>
-                <input className="input" id="staff-name-input" placeholder="e.g. Ruwan Silva" />
+                <label>Full Name *</label>
+                <input className="input" id="staff-name-input" placeholder="Employee full name" />
               </div>
               <div className="field">
-                <label>Email</label>
+                <label>Email *</label>
                 <input className="input" id="staff-email-input" placeholder="user@texzora.cloud" />
               </div>
               <div className="field wide">
@@ -3998,17 +4246,18 @@ export default function SalesPos() {
                   const email = (document.getElementById("staff-email-input") as HTMLInputElement)?.value.trim();
                   const role = (document.getElementById("staff-role-input") as HTMLSelectElement)?.value;
                   if (!name || !email.includes("@")) return showToast("Enter a valid name and email address");
-                  setStaff([
-                    {
-                      name,
-                      email,
-                      role,
-                      status: "Active",
-                      color: "#dbeafe",
-                      initial: name.slice(0, 2).toUpperCase(),
-                    },
-                    ...staff,
-                  ]);
+                  const newStaff: StaffMember = {
+                    id: `staff-${Date.now()}`,
+                    name,
+                    email,
+                    role,
+                    status: "Active",
+                    color: "#dbeafe",
+                    initial: name.slice(0, 2).toUpperCase(),
+                  };
+                  const updated = [...staff, newStaff];
+                  setStaff(updated);
+                  persistState("staff", updated);
                   setActiveModal(null);
                   showToast(`Invited ${name} to team`);
                 }}
@@ -4020,7 +4269,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 12. Manage Staff Role Modal */}
+      {/* 15. Manage Staff Role Modal */}
       {activeModal === "manage-staff" && staffModalIndex !== null && staff[staffModalIndex] && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -4059,6 +4308,7 @@ export default function SalesPos() {
                   const next = [...staff];
                   next[staffModalIndex].role = role;
                   setStaff(next);
+                  persistState("staff", next);
                   setActiveModal(null);
                   showToast(`Updated role for ${staff[staffModalIndex].name}`);
                 }}
@@ -4070,7 +4320,7 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 13. Role Permissions Preview Modal */}
+      {/* 16. Role Permissions Preview Modal */}
       {activeModal === "role-permissions" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
@@ -4126,13 +4376,13 @@ export default function SalesPos() {
         </div>
       )}
 
-      {/* 14. Table QR Preview Modal */}
+      {/* 17. Table QR Preview Modal */}
       {activeModal === "qr-preview" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
           <div className="modal">
             <div className="modal-head">
               <div>
-                <h2>{selectedTable} · QR Preview</h2>
+                <h2>{selectedTable || "Table"} · QR Preview</h2>
                 <div className="card-sub">Ready to print for table stand</div>
               </div>
               <button className="icon-btn" onClick={() => setActiveModal(null)}>
@@ -4143,9 +4393,9 @@ export default function SalesPos() {
               <div className="qr-box" />
             </div>
             <div style={{ textAlign: "center" }}>
-              <strong>{member?.restaurantName || "Pizza Palace"}</strong>
+              <strong>{member?.restaurantName || (slug ? slug.toUpperCase() : "Restaurant")}</strong>
               <p className="caption" style={{ marginTop: "4px" }}>
-                https://{slug}.restaurantpos.texzora.cloud/menu?table={selectedTable.replace("Table ", "")}
+                https://{slug}.restaurantpos.texzora.cloud/menu?table={encodeURIComponent(selectedTable || "1")}
               </p>
             </div>
             <div className="modal-footer">
