@@ -276,6 +276,11 @@ export default function SalesPos() {
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [tenderedInput, setTenderedInput] = useState("");
 
+  const categoryList =
+    categories.length > 0
+      ? ["All", ...Array.from(new Set(categories.map((c) => c.name)))]
+      : ["All", "Pizza", "Burgers", "Drinks", "Sides", "Desserts"];
+
   // Modals state
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [modalItem, setModalItem] = useState<Item | null>(null);
@@ -920,7 +925,7 @@ export default function SalesPos() {
                   <div className="card-head">
                     <div>
                       <div className="card-title">Recent Orders</div>
-                      <div className="card-sub">Latest orders from today's service</div>
+                      <div className="card-sub">Latest orders from today&apos;s service</div>
                     </div>
                     <button className="btn btn-sm" onClick={() => navigate("orders")}>
                       View All <Ico name="arrow" size={12} />
@@ -1088,7 +1093,7 @@ export default function SalesPos() {
                     </div>
 
                     <div className="chip-row" style={{ marginBottom: "16px" }}>
-                      {["All", "Pizza", "Burgers", "Drinks", "Sides", "Desserts"].map((s) => (
+                      {categoryList.map((s) => (
                         <button
                           key={s}
                           className={`chip ${selectedCategory === s ? "active" : ""}`}
@@ -1447,7 +1452,7 @@ export default function SalesPos() {
                       <Ico name="list" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">5</div>
+                  <div className="metric-value">{categories.length > 0 ? categories.length : 5}</div>
                   <div className="metric-bottom">available categories</div>
                 </div>
                 <div className="card metric">
@@ -1475,7 +1480,7 @@ export default function SalesPos() {
               <div className="card">
                 <div className="row between" style={{ flexWrap: "wrap", marginBottom: "16px" }}>
                   <div className="chip-row">
-                    {["All", "Pizza", "Burgers", "Drinks", "Sides", "Desserts"].map((t) => (
+                    {categoryList.map((t) => (
                       <button
                         key={t}
                         className={`chip ${selectedCategory === t ? "active" : ""}`}
@@ -2087,7 +2092,16 @@ export default function SalesPos() {
                   <button
                     className="btn btn-block"
                     style={{ marginTop: "8px" }}
-                    onClick={() => showToast("Table merge / transfer request submitted")}
+                    onClick={() => {
+                      setTablesList((prev) =>
+                        prev.map((it) =>
+                          it.name === selectedTable
+                            ? { ...it, status: it.status === "available" ? "occupied" : "available" }
+                            : it
+                        )
+                      );
+                      showToast(`Toggled table status for ${selectedTable}`);
+                    }}
                   >
                     Transfer / Merge Table
                   </button>
