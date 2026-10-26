@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   Check,
-  Layers,
   UtensilsCrossed,
   ArrowRight,
 } from "lucide-react";
@@ -142,53 +141,49 @@ export default function Page() {
       <Header />
       <main id="main-content">
         <section className="hero container" id="home">
-          <div className="hero-top">
-            <span className="eyebrow">
-              <span className="blue-square" /> RESTAURANT POS / THE TEXZORA
-              ECOSYSTEM
-            </span>
-            <span className="meta">ONE WORKSPACE. A CLEARER WORKDAY.</span>
-          </div>
-          <div className="hero-copy">
-            <h1>
-              One system.
-              <br />
-              <span>
-                Every restaurant
-                <br className="desktop-break" /> operation.
+          <div className="hero-layout">
+            <div className="hero-copy">
+              <span className="eyebrow hero-label">
+                <UtensilsCrossed size={14} /> TEXZORA RESTAURANT POS
               </span>
-            </h1>
-            <div className="hero-aside">
-              <div className="product-symbol">
-                <UtensilsCrossed size={22} strokeWidth={1.5} />
-              </div>
-              <p>
-                From orders and billing to kitchen workflows, inventory, staff,
-                and reporting — manage your restaurant with one connected cloud
-                platform.
+              <h1>
+                Less juggling.<br />
+                <span>More serving.</span>
+              </h1>
+              <p className="hero-description">
+                Bring your floor, kitchen, and back office together.
+                One connected cloud workspace, designed around the way
+                your restaurant works.
               </p>
               <div className="hero-actions">
-                <ButtonLink href="#features">Explore Features</ButtonLink>
-                <ButtonLink href="#contact" secondary>
-                  Request a Demo
+                <ButtonLink href="#contact">Request a Demo</ButtonLink>
+                <ButtonLink href="#features" secondary>
+                  Explore Features
                 </ButtonLink>
               </div>
-              <small>In development · Preparing for Phase 3</small>
+              <div className="hero-capabilities" aria-label="Planned capabilities">
+                <span><Check size={14} /> Orders & billing</span>
+                <span><Check size={14} /> Kitchen workflows</span>
+                <span><Check size={14} /> Inventory & insights</span>
+              </div>
+              <div className="hero-status">
+                <span className="blue-square" />
+                In development <span aria-hidden="true">·</span> Preparing for Phase 3
+              </div>
             </div>
-          </div>
-          <div className="hero-preview">
-            <div className="preview-caption">
-              <span>
-                <Layers size={13} /> ONE CONNECTED RESTAURANT WORKSPACE
-              </span>
-              <span>PRODUCT CONCEPT / ILLUSTRATIVE DATA</span>
-            </div>
-            <Preview hero />
-            <div className="preview-foot">
-              <span>Built around the way restaurants work.</span>
-              <span>
-                Orders <i /> Kitchen <i /> Inventory <i /> Insights
-              </span>
+            <div className="hero-preview">
+              <div className="pos-stage">
+                <div className="pos-terminal">
+                  <div className="pos-terminal-camera" aria-hidden="true" />
+                  <div className="hero-screen"><Preview hero /></div>
+                  <div className="pos-terminal-chin" aria-hidden="true">
+                    <span>TEXZORA <b>POS</b></span><i />
+                  </div>
+                </div>
+                <div className="pos-stand" aria-hidden="true" />
+                <div className="pos-base" aria-hidden="true" />
+              </div>
+              <p className="pos-concept-note">Product concept · Illustrative data · Planned functionality</p>
             </div>
           </div>
           <div className="hero-bottom">
