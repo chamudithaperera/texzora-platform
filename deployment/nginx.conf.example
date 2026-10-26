@@ -29,4 +29,4 @@ server {
     }
 }
 
-# Restaurant POS wildcard. Supply a certificate covering this nested wildcard.
+# Restaurant slug paths are handled by the marketing gateway on the base product hostname.

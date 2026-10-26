@@ -647,6 +647,10 @@ class PlatformIntegrationTest {
         .andExpect(status().isOk());
     mvc.perform(get("/api/v1/pos/cafegreen/me").cookie(session).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
+    mvc.perform(post("/api/v1/pos/cafegreen/auth/logout").cookie(session).with(csrf()).header("Host", "restaurantpos.texzora.cloud"))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/v1/pos/pizzapalace/me").cookie(session).header("Host", "restaurantpos.texzora.cloud"))
+        .andExpect(status().isOk());
     mvc.perform(get("/api/v1/pos/pizzapalace/me").with(user(EMAIL).roles("SUPER_ADMIN")).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
     var tenant = tenants.findAll().stream().filter(t -> t.slug.equals("pizzapalace")).findFirst().orElseThrow();

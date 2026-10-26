@@ -39,7 +39,9 @@ Compose supplies `POS_INTERNAL_URL=http://pos:3003` to marketing. POS uses `API_
 
 Run workspace lint, typechecks, builds and tests; PostgreSQL integration tests; deployment mock checks; and gateway HTTP tests. Exercise tenant token/session isolation, concurrent activation, replay/expiry/regeneration, Origin/CSRF, admin separation, subscription suspension and independent restaurant logout. Inspect login/activation at 360, 390, 768, 1024 and 1440 pixels with keyboard and error states.
 
-Milestone 1 remains in progress. URL routing and activation deliver the existing owner workspace; operational POS modules are separate work.
+Milestone 1 remains in progress. Completed foundations include path-based restaurant routing, tenant-bound owner activation/login, independent restaurant sessions, subscription access checks and deployment wiring. Operational POS modules are separate work.
+
+Local verification for this routing change passed workspace lint/typechecks/builds/tests, 31 PostgreSQL/backend tests and 8 deployment boundary tests. HTTP checks through the actual marketing/POS gateway verified activation without authentication, wrong-tenant/replayed tokens, username/email login, simultaneous sessions, forged cookies, independent logout, tenant-header rejection, unknown restaurant 404s, and nine POS asset URLs. Login/activation pages were also inspected in a browser; screenshots are local verification artifacts, not committed credentials.
 
 ### Remaining milestone tasks
 

@@ -39,7 +39,6 @@ public class ProvisioningService {
   final OwnerIdentityRepository owners;
   final OwnerMembershipRepository memberships;
   final BranchRepository branches;
-  final HostnameReservationRepository hostnames;
   final OwnerInvitations invitations;
   final AuditService audit;
   final Secrets secrets;
@@ -51,7 +50,6 @@ public class ProvisioningService {
       OwnerIdentityRepository o,
       OwnerMembershipRepository m,
       BranchRepository b,
-      HostnameReservationRepository h,
       OwnerInvitations invitations,
       AuditService a,
       Secrets sec) {
@@ -61,7 +59,6 @@ public class ProvisioningService {
     owners = o;
     memberships = m;
     branches = b;
-    hostnames = h;
     this.invitations = invitations;
     audit = a;
     secrets = sec;
