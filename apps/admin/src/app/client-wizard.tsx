@@ -132,7 +132,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
       );
       setReceipt(r);
       if (r.activationToken)
-        setLink(`${window.location.origin}/?activate=${r.activationToken}`);
+        setLink(`${window.location.origin}/#activate=${r.activationToken}`);
     } catch (e) {
       setError((e as Error).message);
     } finally {

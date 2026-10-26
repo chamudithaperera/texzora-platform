@@ -84,13 +84,7 @@ public class AuthController {
   public Map<String, Object> login(@Valid @RequestBody Login input, HttpServletRequest req) {
     rates.check("login-ip:" + requestClient.address(req), 30);
     rates.check("login-id:" + secrets.hash(input.identity.toLowerCase()), 10);
-    var found =
-        admins.findAll().stream()
-            .filter(
-                a ->
-                    a.email.equalsIgnoreCase(input.identity)
-                        || a.username.equalsIgnoreCase(input.identity))
-            .findFirst();
+    var found = admins.findByEmailIgnoreCaseOrUsernameIgnoreCase(input.identity, input.identity);
     String hash =
         found
             .map(a -> a.passwordHash)
@@ -154,10 +148,7 @@ public class AuthController {
   @Transactional
   public Map<String, Object> recover(@Valid @RequestBody Recovery input, HttpServletRequest req) {
     rates.check("recover:" + requestClient.address(req), 5);
-    var a =
-        admins.findAll().stream()
-            .filter(x -> x.email.equalsIgnoreCase(input.email) && x.enabled)
-            .findFirst();
+    var a = admins.findByEmailIgnoreCase(input.email).filter(identity -> identity.enabled);
     if (a.isPresent() && !mailFrom.isBlank()) {
       var t = new OneTimeToken();
       String raw = secrets.token();
@@ -173,7 +164,7 @@ public class AuthController {
       message.setText(
           "Open this one-time link within 30 minutes: "
               + adminUrl
-              + "/?reset="
+              + "/#reset="
               + raw
               + "\nMFA remains required.");
       try {

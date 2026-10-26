@@ -26,10 +26,7 @@ public class ActiveAdminFilter extends OncePerRequestFilter {
         && auth != null
         && auth.isAuthenticated()
         && !auth.getName().equals("anonymousUser")) {
-      var identity =
-          admins.findAll().stream()
-              .filter(a -> a.email.equals(auth.getName()) && a.enabled)
-              .findFirst();
+      var identity = admins.findByEmailIgnoreCase(auth.getName()).filter(a -> a.enabled);
       if (identity.isEmpty()
           || auth.getAuthorities().stream()
               .noneMatch(a -> a.getAuthority().equals("ROLE_" + identity.get().role))) {

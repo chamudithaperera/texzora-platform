@@ -1224,7 +1224,7 @@ export function ClientDetails({ id }: { id: string }) {
                     "POST",
                   );
                   setLink(
-                    `${window.location.origin}/?activate=${r.activationToken}`,
+                    `${window.location.origin}/#activate=${r.activationToken}`,
                   );
                 } catch (e) {
                   setMessage((e as Error).message);

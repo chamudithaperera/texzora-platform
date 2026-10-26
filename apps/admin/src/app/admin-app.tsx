@@ -141,7 +141,9 @@ function Login({ onLogin }: { onLogin: () => void }) {
   const [link, setLink] = useState<{ token: string; mode: string } | null>(
     () => {
       if (typeof window === "undefined") return null;
-      const q = new URLSearchParams(window.location.search);
+      const q = new URLSearchParams(
+        window.location.hash.slice(1) || window.location.search,
+      );
       return q.has("reset") || q.has("activate")
         ? {
             token: q.get("reset") || q.get("activate") || "",
@@ -151,7 +153,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
     },
   );
   useEffect(() => {
-    if (window.location.search)
+    if (window.location.hash || window.location.search)
       window.history.replaceState(null, "", window.location.pathname);
   }, []);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -376,9 +378,18 @@ export function AdminApp() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const check = useCallback(() => {
-    api<Row>("/auth/me")
-      .then(setAuth)
-      .catch(() => setAuth(null));
+    Promise.resolve().then(() => {
+      const accountLink = new URLSearchParams(
+        window.location.hash.slice(1) || window.location.search,
+      );
+      if (accountLink.has("reset") || accountLink.has("activate")) {
+        setAuth(null);
+        return;
+      }
+      api<Row>("/auth/me")
+        .then(setAuth)
+        .catch(() => setAuth(null));
+    });
   }, []);
   useEffect(check, [check]);
   useEffect(() => {
@@ -982,11 +993,7 @@ function RestaurantSystem() {
   );
 }
 export function Clients({ initialSearch }: { initialSearch?: string } = {}) {
-  const [search, setSearch] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : new URLSearchParams(window.location.search).get("search") || "",
-  );
+  const [search, setSearch] = useState(initialSearch || "");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState("createdAt");

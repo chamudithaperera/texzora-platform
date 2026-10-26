@@ -101,7 +101,7 @@ public class ProvisioningService {
 
   public boolean available(String slug) {
     String s = normalizeSlug(slug);
-    return tenants.findAll().stream().noneMatch(t -> t.slug.equals(s));
+    return !tenants.existsBySlug(s);
   }
 
   @Transactional
@@ -109,7 +109,7 @@ public class ProvisioningService {
     if (key == null || !key.matches("[a-zA-Z0-9-]{16,80}"))
       throw new Problem(400, "A valid idempotency key is required.");
     String fingerprint = secrets.hash(c.toString());
-    var existing = tenants.findAll().stream().filter(t -> key.equals(t.idempotencyKey)).findFirst();
+    var existing = tenants.findByIdempotencyKey(key);
     if (existing.isPresent()) {
       if (!fingerprint.equals(existing.get().requestHash))
         throw new Problem(409, "The retry key belongs to a different request.");

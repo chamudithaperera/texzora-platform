@@ -80,3 +80,8 @@ Run `npm ci && npm run build` at the repository root, then `npm start` with the 
 ## Verification
 
 See [VERIFICATION.md](VERIFICATION.md) for the recorded checks and browser findings. No production contact credentials were supplied, so real email receipt is a required operator check before launch.
+
+
+## Restaurant POS and platform administration
+
+The new restaurant marketing website, administrator application and Spring/PostgreSQL service are documented in [docs/PLATFORM.md](docs/PLATFORM.md). See [docs/PLATFORM-VERIFICATION.md](docs/PLATFORM-VERIFICATION.md) for checks and responsive browser captures. The original website remains the default `npm run dev` target.

@@ -23,10 +23,14 @@ import org.springframework.test.web.servlet.MockMvc;
       "spring.datasource.password=${TEST_DATABASE_PASSWORD:}",
       "texzora.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "texzora.bootstrap-email=",
+      "texzora.mail-from=security@example.test",
       "server.servlet.session.cookie.secure=false"
     })
 @AutoConfigureMockMvc
 class PlatformIntegrationTest {
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  org.springframework.mail.javamail.JavaMailSender mail;
+
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
   @Autowired JdbcTemplate db;
@@ -43,6 +47,7 @@ class PlatformIntegrationTest {
 
   @BeforeEach
   void setup() {
+    org.mockito.Mockito.reset(mail);
     db.execute(
         "TRUNCATE owner_membership,hostname_reservation,branch,subscription,lead,audit_event,one_time_token,owner_identity,tenant,admin_identity,plan,platform_setting,rate_bucket,spring_session CASCADE");
     var a = new AdminIdentity();
@@ -522,6 +527,83 @@ class PlatformIntegrationTest {
     req.addHeader("X-Texzora-Client-IP", "192.0.2.3");
     assertEquals("127.0.0.1", new RequestClient("").address(req));
     assertEquals("192.0.2.3", new RequestClient("127.0.0.1/32").address(req));
+  }
+
+  @Test
+  void recoveryDeliversHashedExpiringTokenAndDoesNotRevealAccounts() throws Exception {
+    var known =
+        mvc.perform(
+                post("/api/auth/recover")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(body(Map.of("email", EMAIL))))
+            .andExpect(status().isOk())
+            .andReturn();
+    var captured =
+        org.mockito.ArgumentCaptor.forClass(org.springframework.mail.SimpleMailMessage.class);
+    org.mockito.Mockito.verify(mail).send(captured.capture());
+    String raw = captured.getValue().getText().split("#reset=")[1].split("\\n")[0].trim();
+    assertEquals(
+        secrets.hash(raw),
+        db.queryForObject("SELECT token_hash FROM one_time_token", String.class));
+    assertFalse(db.queryForObject("SELECT used FROM one_time_token", Boolean.class));
+    org.mockito.Mockito.reset(mail);
+    var unknown =
+        mvc.perform(
+                post("/api/auth/recover")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(body(Map.of("email", "unknown@example.test"))))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertEquals(
+        known.getResponse().getContentAsString(), unknown.getResponse().getContentAsString());
+    org.mockito.Mockito.verifyNoInteractions(mail);
+  }
+
+  @Test
+  void recoveryDeliveryFailureInvalidatesTheToken() throws Exception {
+    org.mockito.Mockito.doThrow(
+            new org.springframework.mail.MailSendException("Test SMTP unavailable"))
+        .when(mail)
+        .send(org.mockito.ArgumentMatchers.any(org.springframework.mail.SimpleMailMessage.class));
+    mvc.perform(
+            post("/api/auth/recover")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("email", EMAIL))))
+        .andExpect(status().isOk());
+    assertTrue(db.queryForObject("SELECT used FROM one_time_token", Boolean.class));
+  }
+
+  @Test
+  void clientsSearchSortAndPaginationRunAgainstStoredData() throws Exception {
+    for (String name : List.of("Zulu", "Alpha", "Bravo")) {
+      var c = client(name.toLowerCase() + "-cafe");
+      c.put("restaurantName", name);
+      mvc.perform(
+              post("/api/admin/clients")
+                  .with(user(EMAIL).roles("SUPER_ADMIN"))
+                  .with(csrf())
+                  .header("Idempotency-Key", UUID.randomUUID().toString())
+                  .contentType("application/json")
+                  .content(body(c)))
+          .andExpect(status().isOk());
+    }
+    mvc.perform(
+            get("/api/admin/clients?sort=restaurantName&direction=asc&size=1&page=1")
+                .with(user(EMAIL).roles("SUPER_ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].restaurantName").value("Bravo"))
+        .andExpect(jsonPath("$.total").value(3));
+    mvc.perform(
+            get("/api/admin/clients?search=ALPHA&status=PREPARED")
+                .with(user(EMAIL).roles("SUPER_ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(1))
+        .andExpect(jsonPath("$.items[0].slug").value("alpha-cafe"));
+    mvc.perform(get("/api/admin/clients?status=SUSPENDED").with(user(EMAIL).roles("SUPER_ADMIN")))
+        .andExpect(jsonPath("$.total").value(0));
   }
 
   static String totp() throws Exception {
