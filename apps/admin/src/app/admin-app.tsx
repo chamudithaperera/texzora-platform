@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   Layers,
@@ -373,6 +373,7 @@ export function AdminApp() {
   const [logoutError, setLogoutError] = useState("");
   const [notifications, setNotifications] = useState(false);
   const path = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const check = useCallback(() => {
     api<Row>("/auth/me")
@@ -380,6 +381,11 @@ export function AdminApp() {
       .catch(() => setAuth(null));
   }, []);
   useEffect(check, [check]);
+  useEffect(() => {
+    const expired = () => setAuth(null);
+    window.addEventListener("texzora:session-expired", expired);
+    return () => window.removeEventListener("texzora:session-expired", expired);
+  }, []);
   if (auth === undefined)
     return (
       <main className="auth-loading" id="main-content">
@@ -398,7 +404,13 @@ export function AdminApp() {
   else if (path === "/clients/new") content = <ClientWizard />;
   else if (/^\/clients\/[^/]+$/.test(path))
     content = <ClientDetails id={path.split("/")[2]} />;
-  else if (path === "/clients") content = <Clients />;
+  else if (path === "/clients")
+    content = (
+      <Clients
+        key={searchParams.get("search") || ""}
+        initialSearch={searchParams.get("search") || ""}
+      />
+    );
   else if (path === "/subscriptions") content = <Subscriptions />;
   else if (path === "/leads") content = <Leads />;
   else if (path === "/activities") content = <Activities />;
@@ -969,7 +981,7 @@ function RestaurantSystem() {
     </>
   );
 }
-export function Clients() {
+export function Clients({ initialSearch }: { initialSearch?: string } = {}) {
   const [search, setSearch] = useState(() =>
     typeof window === "undefined"
       ? ""

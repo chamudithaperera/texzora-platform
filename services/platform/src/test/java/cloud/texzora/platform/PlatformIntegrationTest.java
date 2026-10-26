@@ -1,38 +1,552 @@
 package cloud.texzora.platform;
-import org.junit.jupiter.api.*;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.mock.web.MockHttpSession;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.*;
-import java.time.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
-import static org.junit.jupiter.api.Assertions.*;
-@SpringBootTest(properties={"spring.datasource.url=${TEST_DATABASE_URL:jdbc:postgresql://127.0.0.1:55432/texzora_test}","spring.datasource.username=${TEST_DATABASE_USER:texzora}","spring.datasource.password=${TEST_DATABASE_PASSWORD:}","texzora.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","texzora.bootstrap-email=","server.servlet.session.cookie.secure=false"})
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(
+    properties = {
+      "spring.datasource.url=${TEST_DATABASE_URL:jdbc:postgresql://127.0.0.1:55432/texzora_test}",
+      "spring.datasource.username=${TEST_DATABASE_USER:texzora}",
+      "spring.datasource.password=${TEST_DATABASE_PASSWORD:}",
+      "texzora.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "texzora.bootstrap-email=",
+      "server.servlet.session.cookie.secure=false"
+    })
 @AutoConfigureMockMvc
 class PlatformIntegrationTest {
- @Autowired MockMvc mvc;@Autowired ObjectMapper json;@Autowired JdbcTemplate db;@Autowired PlanRepository plans;@Autowired AdminIdentityRepository admins;@Autowired TenantRepository tenants;@Autowired AuditEventRepository audit;@Autowired OwnerIdentityRepository owners;@Autowired PasswordEncoder encoder;@Autowired Secrets secrets;@Autowired RateLimiter rates;
- static final String EMAIL="admin@example.test", SECRET="JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";Plan plan;
- @BeforeEach void setup(){db.execute("TRUNCATE owner_membership,hostname_reservation,branch,subscription,lead,audit_event,one_time_token,owner_identity,tenant,admin_identity,plan,platform_setting,rate_bucket,spring_session CASCADE");var a=new AdminIdentity();a.email=EMAIL;a.username="testadmin";a.passwordHash=encoder.encode("integration-password-only");a.totpSecret=secrets.encrypt(SECRET);a.enabled=true;a.role="SUPER_ADMIN";a.lastTotpStep=-1;admins.save(a);plan=new Plan();plan.name="Test plan";plan.monthlyPrice=new java.math.BigDecimal("4900");plan.annualPrice=new java.math.BigDecimal("49000");plan.features="Billing\nInventory";plan.branchLimit=1;plan.userLimit=3;plan.terminalLimit=1;plan.status="ACTIVE";plan=plans.save(plan);}
- Map<String,Object> client(String slug){var c=new LinkedHashMap<String,Object>();c.put("restaurantName","Integration Restaurant");c.put("restaurantType","Cafe");c.put("email","business@example.test");c.put("phone","+94000000000");c.put("address","Test address");c.put("city","Colombo");c.put("country","Sri Lanka");c.put("logoData","");c.put("ownerName","Test Owner");c.put("ownerEmail",slug+"@example.test");c.put("ownerUsername",slug);c.put("ownerPhone","");c.put("slug",slug);c.put("planId",plan.id);c.put("billingCycle","MONTHLY");c.put("startDate",LocalDate.now().toString());c.put("endDate",LocalDate.now().plusMonths(1).toString());c.put("trialDays",0);c.put("featureAllowances","");return c;}
- String body(Object v)throws Exception{return json.writeValueAsString(v);}
- @Test void protectedApisAndCsrf()throws Exception{mvc.perform(get("/api/admin/clients")).andExpect(status().isUnauthorized());mvc.perform(post("/api/admin/plans").with(user(EMAIL).roles("SUPER_ADMIN")).contentType("application/json").content("{}")).andExpect(status().isForbidden());}
- @Test void draftsNeverLeakPublicly()throws Exception{mvc.perform(get("/api/public/plans")).andExpect(status().isOk()).andExpect(content().json("[]"));plan.publicVisible=true;plan=plans.save(plan);mvc.perform(get("/api/public/plans")).andExpect(content().json("[]"));plan.pricePublished=true;plan=plans.save(plan);mvc.perform(get("/api/public/plans")).andExpect(jsonPath("$[0].monthlyPrice").value(4900)).andExpect(jsonPath("$[0].pricePublished").doesNotExist());plan.status="DRAFT";plan=plans.save(plan);mvc.perform(get("/api/public/plans")).andExpect(content().json("[]"));}
- @Test void demoPersistsAndAppearsAsLead()throws Exception{var d=Map.of("fullName","Test Contact","restaurantName","Test Cafe","email","lead@example.test","phone","+94000000000","location","Colombo","branches",2,"interestedPlan","Starter","message","Integration test","website","","startedAt",System.currentTimeMillis()-5000);mvc.perform(post("/api/public/leads").contentType("application/json").content(body(d))).andExpect(status().isOk()).andExpect(jsonPath("$.id").exists());assertEquals(1,db.queryForObject("SELECT count(*) FROM lead",Integer.class));mvc.perform(get("/api/admin/leads").with(user(EMAIL).roles("SUPER_ADMIN"))).andExpect(jsonPath("$[0].status").value("NEW"));assertEquals("Demo Requested",audit.findAll().get(0).eventType);}
- @Test void demoRejectsSpamAndInvalidFields()throws Exception{mvc.perform(post("/api/public/leads").contentType("application/json").content("{}")).andExpect(status().isBadRequest());var d=Map.of("fullName","Bot","restaurantName","Bot Cafe","email","bot@example.test","phone","1","location","Here","branches",1,"website","spam","startedAt",System.currentTimeMillis()-5000);mvc.perform(post("/api/public/leads").contentType("application/json").content(body(d))).andExpect(status().isBadRequest());assertEquals(0,db.queryForObject("SELECT count(*) FROM lead",Integer.class));}
- @Test void provisioningIsAtomicIdempotentAndHostnameUnique()throws Exception{String key=UUID.randomUUID().toString();var c=client("test-cafe");var result=mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body(c))).andExpect(status().isOk()).andExpect(jsonPath("$.tenant.provisioningStatus").value("PREPARED_FOR_PHASE_3")).andExpect(jsonPath("$.activationToken").exists()).andExpect(jsonPath("$.tenant.requestHash").doesNotExist()).andReturn();mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body(c))).andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true)).andExpect(jsonPath("$.activationToken").doesNotExist());mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json").content(body(c))).andExpect(status().isConflict());assertEquals(1,tenants.count());for(String table:List.of("owner_identity","owner_membership","branch","hostname_reservation","subscription","one_time_token"))assertEquals(1,db.queryForObject("SELECT count(*) FROM "+table,Integer.class));String raw=json.readTree(result.getResponse().getContentAsString()).get("activationToken").asText();assertFalse(db.queryForObject("SELECT token_hash FROM one_time_token",String.class).equals(raw));mvc.perform(post("/api/auth/activate").with(csrf()).contentType("application/json").content(body(Map.of("token",raw,"password","owner-new-password-only")))).andExpect(status().isOk());assertTrue(encoder.matches("owner-new-password-only",owners.findAll().get(0).passwordHash));mvc.perform(post("/api/auth/activate").with(csrf()).contentType("application/json").content(body(Map.of("token",raw,"password","owner-new-password-only")))).andExpect(status().isBadRequest());}
- @Test void invalidSubscriptionRollsBackProvisioning()throws Exception{var c=client("invalid-cafe");c.put("endDate",LocalDate.now().minusDays(1).toString());mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json").content(body(c))).andExpect(status().isBadRequest());assertEquals(0,tenants.count());assertEquals(0,owners.count());}
- @Test void databaseFailureRollsBackWholeTenant()throws Exception{var owner=new OwnerIdentity();owner.email="rollback-cafe@example.test";owner.username="rollback-cafe";owner.status="INVITED";owners.save(owner);mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json").content(body(client("rollback-cafe")))).andExpect(status().isConflict());assertEquals(0,tenants.count());assertEquals(0,db.queryForObject("SELECT count(*) FROM branch",Integer.class));}
- @Test void rolePermissionsAndDisabledSession()throws Exception{var a=admins.findAll().get(0);a.role="SUPPORT";a=admins.save(a);mvc.perform(get("/api/admin/clients").with(user(EMAIL).roles("SUPPORT"))).andExpect(status().isOk());mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPPORT")).with(csrf()).header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json").content(body(client("support-test")))).andExpect(status().isForbidden());a.enabled=false;a=admins.save(a);mvc.perform(get("/api/admin/clients").with(user(EMAIL).roles("SUPPORT"))).andExpect(status().isUnauthorized());}
- @Test void realLoginRequiresMfaAndRejectsReplay()throws Exception{mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content(body(Map.of("identity",EMAIL,"password","wrong")))).andExpect(status().isUnauthorized());var login=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content(body(Map.of("identity",EMAIL,"password","integration-password-only")))).andExpect(status().isOk()).andExpect(jsonPath("$.mfaRequired").value(true)).andReturn();var session=login.getResponse().getCookies();mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());String code=totp();var verified=mvc.perform(post("/api/auth/mfa").cookie(session).with(csrf()).contentType("application/json").content(body(Map.of("code",code)))).andExpect(status().isOk()).andReturn();var secure=verified.getResponse().getCookies();mvc.perform(get("/api/auth/me").cookie(secure)).andExpect(status().isOk()).andExpect(jsonPath("$.role").value("SUPER_ADMIN"));assertTrue(audit.findAll().stream().anyMatch(e->e.eventType.equals("Admin Login")));assertEquals(-1,Secrets.totpStep(SECRET,code,Instant.now().getEpochSecond()/30,Instant.now().getEpochSecond()));mvc.perform(post("/api/auth/logout").cookie(secure).with(csrf())).andExpect(status().isOk());}
- @Test void subscriptionUpdatesAndAudits()throws Exception{var result=mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json").content(body(client("renew-cafe")))).andExpect(status().isOk()).andReturn();String id=json.readTree(result.getResponse().getContentAsString()).get("tenant").get("id").asText();String subId=db.queryForObject("SELECT id FROM subscription WHERE tenant_id=?::uuid",String.class,id);var input=Map.of("planId",plan.id,"billingCycle","ANNUAL","startDate",LocalDate.now().toString(),"endDate",LocalDate.now().plusYears(1).toString(),"status","ACTIVE","trialDays",0,"featureAllowances","test","version",0);mvc.perform(put("/api/admin/subscriptions/"+subId).with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf()).contentType("application/json").content(body(input))).andExpect(status().isOk()).andExpect(jsonPath("$.agreedPrice").value(49000));assertTrue(audit.findAll().stream().anyMatch(e->e.eventType.equals("Subscription Changed")));mvc.perform(get("/api/admin/overview").with(user(EMAIL).roles("SUPER_ADMIN"))).andExpect(jsonPath("$.monthlyRecurringRevenue").value(4083.33));}
- @Test void reservedAndNormalizedSlugs()throws Exception{assertEquals("my-cafe",ProvisioningService.normalizeSlug(" MY-CAFE "));for(String slug:List.of("admin","ab","-bad","bad-","bad--slug","bad.name"))assertThrows(Errors.Problem.class,()->ProvisioningService.normalizeSlug(slug));mvc.perform(get("/api/admin/slugs/new-cafe").with(user(EMAIL).roles("SUPER_ADMIN"))).andExpect(jsonPath("$.available").value(true));}
- @Test void rateLimitPersistsRejectedAttempts(){rates.check("test",1);assertThrows(RateLimiter.RateExceeded.class,()->rates.check("test",1));assertEquals(2,db.queryForObject("SELECT hits FROM rate_bucket WHERE bucket_key='test'",Integer.class));}
- static String totp()throws Exception{String alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";var out=new java.io.ByteArrayOutputStream();int buffer=0,bits=0;for(char c:SECRET.toCharArray()){buffer=(buffer<<5)|alphabet.indexOf(c);bits+=5;if(bits>=8){bits-=8;out.write((buffer>>bits)&255);}}var mac=javax.crypto.Mac.getInstance("HmacSHA1");mac.init(new javax.crypto.spec.SecretKeySpec(out.toByteArray(),"HmacSHA1"));byte[] h=mac.doFinal(java.nio.ByteBuffer.allocate(8).putLong(Instant.now().getEpochSecond()/30).array());int o=h[19]&15;int value=((h[o]&127)<<24)|((h[o+1]&255)<<16)|((h[o+2]&255)<<8)|(h[o+3]&255);return String.format("%06d",value%1000000);}
+  @Autowired MockMvc mvc;
+  @Autowired ObjectMapper json;
+  @Autowired JdbcTemplate db;
+  @Autowired PlanRepository plans;
+  @Autowired AdminIdentityRepository admins;
+  @Autowired TenantRepository tenants;
+  @Autowired AuditEventRepository audit;
+  @Autowired OwnerIdentityRepository owners;
+  @Autowired PasswordEncoder encoder;
+  @Autowired Secrets secrets;
+  @Autowired RateLimiter rates;
+  static final String EMAIL = "admin@example.test", SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+  Plan plan;
+
+  @BeforeEach
+  void setup() {
+    db.execute(
+        "TRUNCATE owner_membership,hostname_reservation,branch,subscription,lead,audit_event,one_time_token,owner_identity,tenant,admin_identity,plan,platform_setting,rate_bucket,spring_session CASCADE");
+    var a = new AdminIdentity();
+    a.email = EMAIL;
+    a.username = "testadmin";
+    a.passwordHash = encoder.encode("integration-password-only");
+    a.totpSecret = secrets.encrypt(SECRET);
+    a.enabled = true;
+    a.role = "SUPER_ADMIN";
+    a.lastTotpStep = -1;
+    admins.save(a);
+    plan = new Plan();
+    plan.name = "Test plan";
+    plan.monthlyPrice = new java.math.BigDecimal("4900");
+    plan.annualPrice = new java.math.BigDecimal("49000");
+    plan.features = "Billing\nInventory";
+    plan.branchLimit = 1;
+    plan.userLimit = 3;
+    plan.terminalLimit = 1;
+    plan.status = "ACTIVE";
+    plan = plans.save(plan);
+  }
+
+  Map<String, Object> client(String slug) {
+    var c = new LinkedHashMap<String, Object>();
+    c.put("restaurantName", "Integration Restaurant");
+    c.put("restaurantType", "Cafe");
+    c.put("email", "business@example.test");
+    c.put("phone", "+94000000000");
+    c.put("address", "Test address");
+    c.put("city", "Colombo");
+    c.put("country", "Sri Lanka");
+    c.put("logoData", "");
+    c.put("ownerName", "Test Owner");
+    c.put("ownerEmail", slug + "@example.test");
+    c.put("ownerUsername", slug);
+    c.put("ownerPhone", "");
+    c.put("slug", slug);
+    c.put("planId", plan.id);
+    c.put("billingCycle", "MONTHLY");
+    c.put("startDate", LocalDate.now().toString());
+    c.put("endDate", LocalDate.now().plusMonths(1).toString());
+    c.put("trialDays", 0);
+    c.put("featureAllowances", "");
+    return c;
+  }
+
+  String body(Object v) throws Exception {
+    return json.writeValueAsString(v);
+  }
+
+  @Test
+  void protectedApisAndCsrf() throws Exception {
+    mvc.perform(get("/api/admin/clients")).andExpect(status().isUnauthorized());
+    mvc.perform(
+            post("/api/admin/plans")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .contentType("application/json")
+                .content("{}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void draftsNeverLeakPublicly() throws Exception {
+    mvc.perform(get("/api/public/plans"))
+        .andExpect(status().isOk())
+        .andExpect(content().json("[]"));
+    plan.publicVisible = true;
+    plan = plans.save(plan);
+    mvc.perform(get("/api/public/plans")).andExpect(content().json("[]"));
+    plan.pricePublished = true;
+    plan = plans.save(plan);
+    mvc.perform(get("/api/public/plans"))
+        .andExpect(jsonPath("$[0].monthlyPrice").value(4900))
+        .andExpect(jsonPath("$[0].pricePublished").doesNotExist());
+    plan.status = "DRAFT";
+    plan = plans.save(plan);
+    mvc.perform(get("/api/public/plans")).andExpect(content().json("[]"));
+  }
+
+  @Test
+  void demoPersistsAndAppearsAsLead() throws Exception {
+    var d =
+        Map.of(
+            "fullName",
+            "Test Contact",
+            "restaurantName",
+            "Test Cafe",
+            "email",
+            "lead@example.test",
+            "phone",
+            "+94000000000",
+            "location",
+            "Colombo",
+            "branches",
+            2,
+            "interestedPlan",
+            "Starter",
+            "message",
+            "Integration test",
+            "website",
+            "",
+            "startedAt",
+            System.currentTimeMillis() - 5000);
+    mvc.perform(post("/api/public/leads").contentType("application/json").content(body(d)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").exists());
+    assertEquals(1, db.queryForObject("SELECT count(*) FROM lead", Integer.class));
+    mvc.perform(get("/api/admin/leads").with(user(EMAIL).roles("SUPER_ADMIN")))
+        .andExpect(jsonPath("$[0].status").value("NEW"));
+    assertEquals("Demo Requested", audit.findAll().get(0).eventType);
+  }
+
+  @Test
+  void demoRejectsSpamAndInvalidFields() throws Exception {
+    mvc.perform(post("/api/public/leads").contentType("application/json").content("{}"))
+        .andExpect(status().isBadRequest());
+    var d =
+        Map.of(
+            "fullName",
+            "Bot",
+            "restaurantName",
+            "Bot Cafe",
+            "email",
+            "bot@example.test",
+            "phone",
+            "1",
+            "location",
+            "Here",
+            "branches",
+            1,
+            "website",
+            "spam",
+            "startedAt",
+            System.currentTimeMillis() - 5000);
+    mvc.perform(post("/api/public/leads").contentType("application/json").content(body(d)))
+        .andExpect(status().isBadRequest());
+    assertEquals(0, db.queryForObject("SELECT count(*) FROM lead", Integer.class));
+  }
+
+  @Test
+  void provisioningIsAtomicIdempotentAndHostnameUnique() throws Exception {
+    String key = UUID.randomUUID().toString();
+    var c = client("test-cafe");
+    var result =
+        mvc.perform(
+                post("/api/admin/clients")
+                    .with(user(EMAIL).roles("SUPER_ADMIN"))
+                    .with(csrf())
+                    .header("Idempotency-Key", key)
+                    .contentType("application/json")
+                    .content(body(c)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tenant.provisioningStatus").value("PREPARED_FOR_PHASE_3"))
+            .andExpect(jsonPath("$.activationToken").exists())
+            .andExpect(jsonPath("$.tenant.requestHash").doesNotExist())
+            .andReturn();
+    mvc.perform(
+            post("/api/admin/clients")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .header("Idempotency-Key", key)
+                .contentType("application/json")
+                .content(body(c)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.replayed").value(true))
+        .andExpect(jsonPath("$.activationToken").doesNotExist());
+    mvc.perform(
+            post("/api/admin/clients")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content(body(c)))
+        .andExpect(status().isConflict());
+    assertEquals(1, tenants.count());
+    for (String table :
+        List.of(
+            "owner_identity",
+            "owner_membership",
+            "branch",
+            "hostname_reservation",
+            "subscription",
+            "one_time_token"))
+      assertEquals(1, db.queryForObject("SELECT count(*) FROM " + table, Integer.class));
+    String raw =
+        json.readTree(result.getResponse().getContentAsString()).get("activationToken").asText();
+    assertFalse(
+        db.queryForObject("SELECT token_hash FROM one_time_token", String.class).equals(raw));
+    mvc.perform(
+            post("/api/auth/activate")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("token", raw, "password", "owner-new-password-only"))))
+        .andExpect(status().isOk());
+    assertTrue(encoder.matches("owner-new-password-only", owners.findAll().get(0).passwordHash));
+    mvc.perform(
+            post("/api/auth/activate")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("token", raw, "password", "owner-new-password-only"))))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void invalidSubscriptionRollsBackProvisioning() throws Exception {
+    var c = client("invalid-cafe");
+    c.put("endDate", LocalDate.now().minusDays(1).toString());
+    mvc.perform(
+            post("/api/admin/clients")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content(body(c)))
+        .andExpect(status().isBadRequest());
+    assertEquals(0, tenants.count());
+    assertEquals(0, owners.count());
+  }
+
+  @Test
+  void databaseFailureRollsBackWholeTenant() throws Exception {
+    var owner = new OwnerIdentity();
+    owner.email = "rollback-cafe@example.test";
+    owner.username = "rollback-cafe";
+    owner.status = "INVITED";
+    owners.save(owner);
+    mvc.perform(
+            post("/api/admin/clients")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content(body(client("rollback-cafe"))))
+        .andExpect(status().isConflict());
+    assertEquals(0, tenants.count());
+    assertEquals(0, db.queryForObject("SELECT count(*) FROM branch", Integer.class));
+  }
+
+  @Test
+  void rolePermissionsAndDisabledSession() throws Exception {
+    var a = admins.findAll().get(0);
+    a.role = "SUPPORT";
+    a = admins.save(a);
+    mvc.perform(get("/api/admin/clients").with(user(EMAIL).roles("SUPPORT")))
+        .andExpect(status().isOk());
+    mvc.perform(
+            post("/api/admin/clients")
+                .with(user(EMAIL).roles("SUPPORT"))
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content(body(client("support-test"))))
+        .andExpect(status().isForbidden());
+    a.enabled = false;
+    a = admins.save(a);
+    mvc.perform(get("/api/admin/clients").with(user(EMAIL).roles("SUPPORT")))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void realLoginRequiresMfaAndRejectsReplay() throws Exception {
+    mvc.perform(
+            post("/api/auth/login")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("identity", EMAIL, "password", "wrong"))))
+        .andExpect(status().isUnauthorized());
+    var login =
+        mvc.perform(
+                post("/api/auth/login")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(
+                        body(Map.of("identity", EMAIL, "password", "integration-password-only"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mfaRequired").value(true))
+            .andReturn();
+    var session = login.getResponse().getCookies();
+    mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+    String code = totp();
+    var verified =
+        mvc.perform(
+                post("/api/auth/mfa")
+                    .cookie(session)
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(body(Map.of("code", code))))
+            .andExpect(status().isOk())
+            .andReturn();
+    var secure = verified.getResponse().getCookies();
+    mvc.perform(get("/api/auth/me").cookie(secure))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.role").value("SUPER_ADMIN"));
+    assertTrue(audit.findAll().stream().anyMatch(e -> e.eventType.equals("Admin Login")));
+    assertEquals(
+        -1,
+        Secrets.totpStep(
+            SECRET, code, Instant.now().getEpochSecond() / 30, Instant.now().getEpochSecond()));
+    mvc.perform(post("/api/auth/logout").cookie(secure).with(csrf())).andExpect(status().isOk());
+  }
+
+  @Test
+  void subscriptionUpdatesAndAudits() throws Exception {
+    var result =
+        mvc.perform(
+                post("/api/admin/clients")
+                    .with(user(EMAIL).roles("SUPER_ADMIN"))
+                    .with(csrf())
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                    .contentType("application/json")
+                    .content(body(client("renew-cafe"))))
+            .andExpect(status().isOk())
+            .andReturn();
+    String id =
+        json.readTree(result.getResponse().getContentAsString()).get("tenant").get("id").asText();
+    String subId =
+        db.queryForObject("SELECT id FROM subscription WHERE tenant_id=?::uuid", String.class, id);
+    var input =
+        Map.of(
+            "planId",
+            plan.id,
+            "billingCycle",
+            "ANNUAL",
+            "startDate",
+            LocalDate.now().toString(),
+            "endDate",
+            LocalDate.now().plusYears(1).toString(),
+            "status",
+            "ACTIVE",
+            "trialDays",
+            0,
+            "featureAllowances",
+            "test",
+            "version",
+            0);
+    mvc.perform(
+            put("/api/admin/subscriptions/" + subId)
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(input)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.agreedPrice").value(49000));
+    assertTrue(audit.findAll().stream().anyMatch(e -> e.eventType.equals("Subscription Changed")));
+    mvc.perform(get("/api/admin/overview").with(user(EMAIL).roles("SUPER_ADMIN")))
+        .andExpect(jsonPath("$.monthlyRecurringRevenue").value(4083.33));
+  }
+
+  @Test
+  void reservedAndNormalizedSlugs() throws Exception {
+    assertEquals("my-cafe", ProvisioningService.normalizeSlug(" MY-CAFE "));
+    for (String slug : List.of("admin", "ab", "-bad", "bad-", "bad--slug", "bad.name"))
+      assertThrows(Errors.Problem.class, () -> ProvisioningService.normalizeSlug(slug));
+    mvc.perform(get("/api/admin/slugs/new-cafe").with(user(EMAIL).roles("SUPER_ADMIN")))
+        .andExpect(jsonPath("$.available").value(true));
+  }
+
+  @Test
+  void rateLimitPersistsRejectedAttempts() {
+    rates.check("test", 1);
+    assertThrows(RateLimiter.RateExceeded.class, () -> rates.check("test", 1));
+    assertEquals(
+        2,
+        db.queryForObject("SELECT hits FROM rate_bucket WHERE bucket_key='test'", Integer.class));
+  }
+
+  @Test
+  void leadConversionKeepsIdentityAndSupportsSafeRetry() throws Exception {
+    var lead = new Lead();
+    lead.fullName = "Test Lead";
+    lead.restaurantName = "Conversion Cafe";
+    lead.email = "convert@example.test";
+    lead.phone = "1";
+    lead.location = "Colombo";
+    lead.branches = 1;
+    lead.status = "QUALIFIED";
+    db.update(
+        "INSERT INTO lead(id,created_at,version,full_name,restaurant_name,email,phone,location,branches,status) VALUES (?,now(),0,?,?,?,?,?,1,'QUALIFIED')",
+        lead.id,
+        lead.fullName,
+        lead.restaurantName,
+        lead.email,
+        lead.phone,
+        lead.location);
+    String key = UUID.randomUUID().toString();
+    var payload = body(client("convert-cafe"));
+    mvc.perform(
+            post("/api/admin/leads/" + lead.id + "/convert")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .header("Idempotency-Key", key)
+                .contentType("application/json")
+                .content(payload))
+        .andExpect(status().isOk());
+    assertEquals(
+        "CONVERTED",
+        db.queryForObject("SELECT status FROM lead WHERE id=?", String.class, lead.id));
+    mvc.perform(
+            post("/api/admin/leads/" + lead.id + "/convert")
+                .with(user(EMAIL).roles("SUPER_ADMIN"))
+                .with(csrf())
+                .header("Idempotency-Key", key)
+                .contentType("application/json")
+                .content(payload))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.replayed").value(true));
+    assertEquals(1, tenants.count());
+  }
+
+  @Test
+  void tokenExpiryAndPasswordResetRetainMfa() throws Exception {
+    var identity = admins.findAll().get(0);
+    String raw = secrets.token();
+    db.update(
+        "INSERT INTO one_time_token(id,created_at,version,token_hash,identity_id,purpose,expires_at,used) VALUES (?,now(),0,?,?,'ADMIN_RESET',now()-interval '1 hour',false)",
+        UUID.randomUUID(),
+        secrets.hash(raw),
+        identity.id);
+    mvc.perform(
+            post("/api/auth/reset")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("token", raw, "password", "changed-password-test-only"))))
+        .andExpect(status().isBadRequest());
+    db.update(
+        "UPDATE one_time_token SET expires_at=now()+interval '30 minutes' WHERE token_hash=?",
+        secrets.hash(raw));
+    mvc.perform(
+            post("/api/auth/reset")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("token", raw, "password", "changed-password-test-only"))))
+        .andExpect(status().isOk());
+    var updated = admins.findById(identity.id).orElseThrow();
+    assertTrue(encoder.matches("changed-password-test-only", updated.passwordHash));
+    assertEquals(identity.totpSecret, updated.totpSecret);
+    mvc.perform(
+            post("/api/auth/reset")
+                .with(csrf())
+                .contentType("application/json")
+                .content(body(Map.of("token", raw, "password", "changed-password-test-only"))))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void concurrentSubdomainRequestsCannotCreateTwoTenants() throws Exception {
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      java.util.concurrent.Callable<Integer> attempt =
+          () ->
+              mvc.perform(
+                      post("/api/admin/clients")
+                          .with(user(EMAIL).roles("SUPER_ADMIN"))
+                          .with(csrf())
+                          .header("Idempotency-Key", UUID.randomUUID().toString())
+                          .contentType("application/json")
+                          .content(body(client("race-cafe"))))
+                  .andReturn()
+                  .getResponse()
+                  .getStatus();
+      var futures = pool.invokeAll(List.of(attempt, attempt));
+      var statuses = new ArrayList<Integer>();
+      for (var f : futures) statuses.add(f.get());
+      Collections.sort(statuses);
+      assertEquals(List.of(200, 409), statuses);
+      assertEquals(1, tenants.count());
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void forwardedIpCannotBeSpoofedWithoutTrustedIngress() {
+    var req = new org.springframework.mock.web.MockHttpServletRequest();
+    req.setRemoteAddr("127.0.0.1");
+    req.addHeader("X-Texzora-Client-IP", "192.0.2.3");
+    assertEquals("127.0.0.1", new RequestClient("").address(req));
+    assertEquals("192.0.2.3", new RequestClient("127.0.0.1/32").address(req));
+  }
+
+  static String totp() throws Exception {
+    String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    var out = new java.io.ByteArrayOutputStream();
+    int buffer = 0, bits = 0;
+    for (char c : SECRET.toCharArray()) {
+      buffer = (buffer << 5) | alphabet.indexOf(c);
+      bits += 5;
+      if (bits >= 8) {
+        bits -= 8;
+        out.write((buffer >> bits) & 255);
+      }
+    }
+    var mac = javax.crypto.Mac.getInstance("HmacSHA1");
+    mac.init(new javax.crypto.spec.SecretKeySpec(out.toByteArray(), "HmacSHA1"));
+    byte[] h =
+        mac.doFinal(
+            java.nio.ByteBuffer.allocate(8).putLong(Instant.now().getEpochSecond() / 30).array());
+    int o = h[19] & 15;
+    int value =
+        ((h[o] & 127) << 24)
+            | ((h[o + 1] & 255) << 16)
+            | ((h[o + 2] & 255) << 8)
+            | (h[o + 3] & 255);
+    return String.format("%06d", value % 1000000);
+  }
 }

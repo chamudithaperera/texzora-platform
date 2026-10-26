@@ -28,6 +28,13 @@ export async function api<T = Row>(
   const data = await res.json().catch(() => ({
     message: "The service is unavailable. Please try again.",
   }));
+  if (
+    res.status === 401 &&
+    path.startsWith("/admin/") &&
+    typeof window !== "undefined"
+  ) {
+    window.dispatchEvent(new Event("texzora:session-expired"));
+  }
   if (!res.ok)
     throw new Error(data.message || `Request failed (${res.status}).`);
   return data;
