@@ -39,7 +39,8 @@ public class PlanController {
       @Min(0) int displayOrder,
       boolean publicVisible,
       boolean pricePublished,
-      @Min(0) long version) {}
+      @Min(0) long version,
+      @Pattern(regexp = "TRIAL|MONTHLY|ANNUAL") String billingPeriod) {}
 
   @PostMapping("/admin/plans")
   @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -58,9 +59,12 @@ public class PlanController {
   }
 
   private Plan savePlan(Plan p, PlanInput d) {
+    if (p.catalogKey != null && !Objects.equals(p.billingPeriod, d.billingPeriod))
+      throw new Problem(400, "Catalog plan billing periods cannot be changed. Choose the matching monthly or yearly plan.");
+    p.billingPeriod = d.billingPeriod;
     p.name = d.name;
-    p.monthlyPrice = d.monthlyPrice;
-    p.annualPrice = d.annualPrice;
+    p.monthlyPrice = "TRIAL".equals(p.billingPeriod) ? BigDecimal.ZERO : d.monthlyPrice;
+    p.annualPrice = "TRIAL".equals(p.billingPeriod) ? null : d.annualPrice;
     p.features = d.features;
     p.branchLimit = d.branchLimit;
     p.userLimit = d.userLimit;

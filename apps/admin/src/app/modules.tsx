@@ -20,6 +20,7 @@ import {
   Loading,
   ResourceError,
 } from "./admin-app";
+import { SubscriptionTerms, planLabel } from "./subscription-terms";
 import { ClientWizard } from "./client-wizard";
 function Dialog({
   title,
@@ -76,12 +77,14 @@ function Editor({
   onSave,
   onClose,
   submitLabel = "Save changes",
+  subscriptionPlans,
 }: {
   fields: Field[];
   initial: Row;
   onSave: (row: Row) => Promise<void>;
   onClose: () => void;
   submitLabel?: string;
+  subscriptionPlans?: Row[];
 }) {
   const [form, setForm] = useState<Row>(initial);
   const [error, setError] = useState("");
@@ -102,6 +105,7 @@ function Editor({
   return (
     <form onSubmit={save}>
       <div className="editor-fields">
+        {subscriptionPlans && <SubscriptionTerms plans={subscriptionPlans} value={form} onChange={changes => setForm(f => ({ ...f, ...changes }))}/>}
         {fields.map((f) =>
           f.type === "checkbox" ? (
             <label className="checkbox-label" key={f.name}>
@@ -187,6 +191,12 @@ const options = (xs: string[]) =>
   xs.map((value) => ({ value, label: value.replaceAll("_", " ") }));
 const planFields: Field[] = [
   { name: "name", label: "Plan name" },
+  { name: "billingPeriod", label: "Plan term", required: false, options: [
+    { value: "", label: "Custom / legacy" },
+    { value: "TRIAL", label: "Free trial — 7 days" },
+    { value: "MONTHLY", label: "Monthly" },
+    { value: "ANNUAL", label: "Yearly" },
+  ] },
   {
     name: "monthlyPrice",
     label: "Monthly price (LKR)",
@@ -225,7 +235,7 @@ const planFields: Field[] = [
 ];
 function planPayload(p: Row) {
   return Object.fromEntries([
-    ...planFields.map((f) => [f.name, p[f.name]]),
+    ...planFields.map((f) => [f.name, f.name === "billingPeriod" ? p[f.name] || null : p[f.name]]),
     ["version", p.version || 0],
   ]);
 }
@@ -244,6 +254,7 @@ export function Plans() {
             onClick={() =>
               setEditing({
                 name: "",
+                billingPeriod: "MONTHLY",
                 monthlyPrice: null,
                 annualPrice: null,
                 features: "",
@@ -263,9 +274,7 @@ export function Plans() {
         }
       />
       <div className="notice module-notice">
-        Seeded prices are proposals. Activate a plan to assign it internally;
-        enable both public visibility and price publication to show it on the
-        restaurant website.
+        The free trial lasts seven days. Monthly and yearly Basic, Standard and Pro plans are ready to assign. Paid prices are unset until you configure them; public pricing stays unpublished.
       </div>
       {error ? (
         <ResourceError error={error} retry={reload} />
@@ -273,7 +282,7 @@ export function Plans() {
         <Loading />
       ) : (
         <div className="admin-plan-grid">
-          {data?.map((p) => (
+          {data && [...data].sort((a,b) => Number(!a.billingPeriod)-Number(!b.billingPeriod) || Number(a.displayOrder)-Number(b.displayOrder)).map((p) => (
             <article className="panel admin-plan-card" key={String(p.id)}>
               <div className="plan-card-top">
                 <span className="eyebrow">
@@ -281,22 +290,22 @@ export function Plans() {
                 </span>
                 <StatusBadge>{p.status}</StatusBadge>
               </div>
-              <h2>{p.name}</h2>
+              <h2>{planLabel(p)}</h2>
               <div className="admin-plan-price">
-                {p.monthlyPrice === null
-                  ? "Contact sales"
-                  : `LKR ${Number(p.monthlyPrice).toLocaleString()}`}
+                {(p.billingPeriod === "ANNUAL" ? p.annualPrice : p.monthlyPrice) == null
+                  ? "Price not set"
+                  : `LKR ${Number(p.billingPeriod === "ANNUAL" ? p.annualPrice : p.monthlyPrice).toLocaleString()}`}
                 <small>
-                  Monthly ·{" "}
+                  {p.billingPeriod === "TRIAL" ? "7 days" : p.billingPeriod === "ANNUAL" ? "Yearly" : "Monthly"} ·{" "}
                   {p.pricePublished ? "Publication enabled" : "Draft price"}
                 </small>
               </div>
-              <p className="annual-note">
+              {!p.billingPeriod && <p className="annual-note">
                 Annual:{" "}
                 {p.annualPrice === null
                   ? "Contact sales"
                   : `LKR ${Number(p.annualPrice).toLocaleString()}`}
-              </p>
+              </p>}
               <div className="plan-limits">
                 <div>
                   <strong>{p.branchLimit}</strong>
@@ -382,21 +391,6 @@ export function Subscriptions() {
   const [editing, setEditing] = useState<Row | null>(null);
   const fields: Field[] = [
     {
-      name: "planId",
-      label: "Plan",
-      options:
-        plans
-          ?.filter((p) => p.status === "ACTIVE")
-          .map((p) => ({ value: String(p.id), label: String(p.name) })) || [],
-    },
-    {
-      name: "billingCycle",
-      label: "Billing cycle",
-      options: options(["MONTHLY", "ANNUAL"]),
-    },
-    { name: "startDate", label: "Start date", type: "date" },
-    { name: "endDate", label: "End date / manual renewal", type: "date" },
-    {
       name: "status",
       label: "Status",
       options: options([
@@ -407,7 +401,6 @@ export function Subscriptions() {
         "CANCELLED",
       ]),
     },
-    { name: "trialDays", label: "Trial days", type: "number", min: 0, max: 90 },
     {
       name: "featureAllowances",
       label: "Feature allowances",
@@ -495,9 +488,9 @@ export function Subscriptions() {
                       </Link>
                     </td>
                     <td>
-                      {plans?.find((p) => p.id === s.planId)?.name || "—"}
+                      {planLabel(plans?.find((p) => p.id === s.planId))}
                     </td>
-                    <td>{s.billingCycle}</td>
+                    <td>{plans?.find(p => p.id === s.planId)?.billingPeriod === "TRIAL" ? "Free trial" : s.billingCycle === "ANNUAL" ? "Yearly" : "Monthly"}</td>
                     <td>
                       <StatusBadge>{s.status}</StatusBadge>
                     </td>
@@ -538,10 +531,11 @@ export function Subscriptions() {
         <Dialog title="Manage subscription" onClose={() => setEditing(null)}>
           <div className="notice dialog-notice">
             Saving applies the selected plan’s current price as the contracted
-            amount. Extend the end date to renew manually.
+            amount. Select the plan and new start date to calculate the next term.
           </div>
           <Editor
             fields={fields}
+            subscriptionPlans={plans || []}
             initial={editing}
             onClose={() => setEditing(null)}
             onSave={async (r) => {
@@ -550,6 +544,7 @@ export function Subscriptions() {
                 "PUT",
                 Object.fromEntries([
                   ...fields.map((f) => [f.name, r[f.name]]),
+                  ...["planId", "billingCycle", "startDate", "endDate", "trialDays"].map(name => [name, name === "trialDays" ? Number(r[name]) : r[name]]),
                   ["version", r.version],
                 ]),
               );
@@ -1148,8 +1143,7 @@ export function ClientDetails({ id }: { id: string }) {
               <div className="panel-heading">
                 <div>
                   <h2>
-                    {plans?.find((p) => p.id === sub.planId)?.name ||
-                      "Assigned plan"}
+                    {planLabel(plans?.find((p) => p.id === sub.planId))}
                   </h2>
                   <p>
                     {sub.billingCycle} · {sub.startDate} to {sub.endDate}

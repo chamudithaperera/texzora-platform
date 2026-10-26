@@ -82,9 +82,9 @@ public class ProvisioningService {
       @Size(max = 40) String ownerPhone,
       @NotBlank String slug,
       @NotNull UUID planId,
-      @Pattern(regexp = "MONTHLY|ANNUAL") @NotNull String billingCycle,
+      @Pattern(regexp = "MONTHLY|ANNUAL") String billingCycle,
       @NotNull LocalDate startDate,
-      @NotNull LocalDate endDate,
+      LocalDate endDate,
       @Min(0) @Max(90) int trialDays,
       @Size(max = 2000) String featureAllowances) {}
 
@@ -121,8 +121,7 @@ public class ProvisioningService {
         plans.findById(c.planId).orElseThrow(() -> new Problem(400, "Choose a valid plan."));
     if (!plan.status.equals("ACTIVE"))
       throw new Problem(400, "This plan is not active. Activate a plan first.");
-    if (c.endDate.isBefore(c.startDate) || c.startDate.plusDays(c.trialDays).isAfter(c.endDate))
-      throw new Problem(400, "Check subscription dates and trial length.");
+    var term = SubscriptionTerms.calculate(plan, c.startDate, c.trialDays, c.billingCycle, c.endDate);
     if (c.logoData != null
         && !c.logoData.isBlank()
         && !c.logoData.matches("data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+"))
@@ -174,13 +173,13 @@ public class ProvisioningService {
     var sub = new Subscription();
     sub.tenantId = t.id;
     sub.planId = plan.id;
-    sub.billingCycle = c.billingCycle;
+    sub.billingCycle = term.cycle();
     sub.startDate = c.startDate;
-    sub.endDate = c.endDate;
-    sub.trialDays = c.trialDays;
+    sub.endDate = term.endDate();
+    sub.trialDays = term.trialDays();
     sub.featureAllowances = c.featureAllowances;
-    sub.status = c.trialDays > 0 ? "TRIAL" : "ACTIVE";
-    sub.agreedPrice = c.billingCycle.equals("ANNUAL") ? plan.annualPrice : plan.monthlyPrice;
+    sub.status = SubscriptionTerms.currentStatus(c.startDate, term);
+    sub.agreedPrice = term.price();
     subscriptions.save(sub);
     var invitation = invitations.issue(t.id, owner.id);
     audit.record("Client Created", t.id, "Prepared for Phase 3; no POS deployment");

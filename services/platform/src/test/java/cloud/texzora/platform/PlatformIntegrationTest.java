@@ -772,4 +772,63 @@ class PlatformIntegrationTest {
       return null;
     });
   }
+
+  @Test
+  void catalogTermsOverrideSubmittedDatesAndAllowPaidRenewal() throws Exception {
+    plan.billingPeriod="TRIAL"; plan=plans.save(plan);
+    var input=client("trial-cafe"); input.put("trialDays",90); input.put("endDate",LocalDate.now().plusYears(20).toString());
+    var result=mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())
+        .header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json").content(body(input)))
+        .andExpect(status().isOk()).andReturn();
+    var tenantId=UUID.fromString(json.readTree(result.getResponse().getContentAsString()).get("tenant").get("id").asText());
+    var subscription=db.queryForMap("select * from subscription where tenant_id=?",tenantId);
+    assertEquals(7,subscription.get("trial_days"));
+    assertEquals(LocalDate.now().plusDays(6),((java.sql.Date)subscription.get("end_date")).toLocalDate());
+    assertEquals(new java.math.BigDecimal("0.00"),subscription.get("agreed_price"));
+    plan.billingPeriod="ANNUAL"; plan=plans.save(plan);
+    var renewal=new LinkedHashMap<String,Object>();
+    renewal.put("planId",plan.id);renewal.put("startDate","2027-01-31");renewal.put("trialDays",7);renewal.put("status","ACTIVE");renewal.put("version",subscription.get("version"));
+    mvc.perform(put("/api/admin/subscriptions/"+subscription.get("id")).with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())
+        .contentType("application/json").content(body(renewal)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.billingCycle").value("ANNUAL"))
+        .andExpect(jsonPath("$.endDate").value("2028-02-06"));
+  }
+
+  @Test
+  void lifecycleExpiresTrialsWithoutReactivatingSuspensions() throws Exception {
+    var receipt=provisionOwner("expire-cafe");
+    var tenant=UUID.fromString(receipt.get("tenant").get("id").asText());
+    db.update("update subscription set start_date=?,end_date=?,trial_days=7,status='TRIAL' where tenant_id=?",LocalDate.now().minusDays(10),LocalDate.now().minusDays(4),tenant);
+    new SubscriptionLifecycle(db).refresh();
+    assertEquals("EXPIRED",db.queryForObject("select status from subscription where tenant_id=?",String.class,tenant));
+    db.update("update subscription set status='SUSPENDED' where tenant_id=?",tenant);
+    new SubscriptionLifecycle(db).refresh();
+    assertEquals("SUSPENDED",db.queryForObject("select status from subscription where tenant_id=?",String.class,tenant));
+  }
+
+  @Test
+  void catalogMigrationSavesSevenPrivateActivePlansAndPreservesExisting() throws Exception {
+    final String migration;
+    try(var stream=getClass().getResourceAsStream("/db/migration/V4__restaurant_plan_catalog.sql")) {
+      migration=new String(Objects.requireNonNull(stream).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+    }
+    db.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+      String schema="plan_migration_"+UUID.randomUUID().toString().replace("-", "");
+      try(var statement=connection.createStatement()) {
+        statement.execute("create schema "+schema);
+        try {
+          statement.execute("create table "+schema+".plan (like public.plan including all)");
+          statement.execute("insert into "+schema+".plan select * from public.plan");
+          statement.execute("alter table "+schema+".plan drop column billing_period, drop column catalog_key");
+          statement.execute("set search_path to "+schema+", public");
+          statement.execute(migration);
+          try(var rows=statement.executeQuery("select count(*),count(*) filter(where status='ACTIVE' and not public_visible and not price_published) from plan where catalog_key is not null")) {
+            assertTrue(rows.next());assertEquals(7,rows.getInt(1));assertEquals(7,rows.getInt(2));
+          }
+          try(var rows=statement.executeQuery("select count(*) from plan where catalog_key is null")) { assertTrue(rows.next());assertEquals(1,rows.getInt(1)); }
+        } finally { statement.execute("set search_path to public");statement.execute("drop schema "+schema+" cascade"); }
+      }
+      return null;
+    });
+  }
 }

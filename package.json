@@ -12,7 +12,7 @@
     "start": "npm run start --workspace=@texzora/website",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspace=@texzora/website && npm run test --workspace=@texzora/restaurant-pos",
+    "test": "npm run test --workspace=@texzora/website && npm run test --workspace=@texzora/restaurant-pos && npm run test --workspace=@texzora/admin",
     "dev:restaurant": "npm run dev -w @texzora/restaurant-website",
     "dev:admin": "npm run dev -w @texzora/admin",
     "test:backend": "mvn -f services/platform/pom.xml test",

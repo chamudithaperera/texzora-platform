@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 @Table(name = "plan")
 public class Plan extends BaseEntity {
   public String name;
+  public String billingPeriod;
+  @com.fasterxml.jackson.annotation.JsonIgnore public String catalogKey;
   public java.math.BigDecimal monthlyPrice;
   public java.math.BigDecimal annualPrice;
   public String features;

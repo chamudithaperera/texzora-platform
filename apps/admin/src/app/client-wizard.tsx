@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, Copy } from "lucide-react";
 import { FormField, StatusBadge } from "@texzora/ui/components";
 import { api, type Row } from "@texzora/ui/api";
+import { SubscriptionTerms, planLabel } from "./subscription-terms";
 import { PageHeader, useResource, ResourceError } from "./admin-app";
 const steps = [
   "Restaurant details",
@@ -162,7 +163,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
                 `${receipt.tenant.slug}.restaurantpos.texzora.cloud`,
               ],
               ["Owner username", receipt.tenant.ownerUsername],
-              ["Plan", plans?.find((p) => p.id === form.planId)?.name],
+              ["Plan", planLabel(plans?.find((p) => p.id === form.planId))],
               ["Account status", receipt.tenant.status],
               ["Provisioning status", receipt.tenant.provisioningStatus],
             ].map(([label, value]) => (
@@ -380,43 +381,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
                     <ResourceError error={planError} retry={reload} />
                   )}
                   <div className="fields">
-                    <FormField label="Subscription plan">
-                      <select
-                        value={form.planId}
-                        onChange={(e) => update("planId", e.target.value)}
-                        required
-                      >
-                        <option value="">Choose an active plan</option>
-                        {plans
-                          ?.filter((p) => p.status === "ACTIVE")
-                          .map((p) => (
-                            <option key={String(p.id)} value={String(p.id)}>
-                              {p.name}
-                            </option>
-                          ))}
-                      </select>
-                    </FormField>
-                    <FormField label="Billing cycle">
-                      <select
-                        value={form.billingCycle}
-                        onChange={(e) => update("billingCycle", e.target.value)}
-                      >
-                        <option value="MONTHLY">Monthly</option>
-                        <option value="ANNUAL">Annual</option>
-                      </select>
-                    </FormField>
-                    {field("Start date", "startDate", "date")}
-                    {field("End date", "endDate", "date")}
-                    <FormField label="Trial period (days)">
-                      <input
-                        type="number"
-                        value={form.trialDays}
-                        min={0}
-                        max={90}
-                        required
-                        onChange={(e) => update("trialDays", e.target.value)}
-                      />
-                    </FormField>
+                    <SubscriptionTerms plans={plans || []} value={form} onChange={changes => setForm(f => ({ ...f, ...changes }))}/>
                     <div className="full">
                       <FormField label="Feature allowances / internal notes (optional)">
                         <textarea
@@ -432,7 +397,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
                   {plans && !plans.some((p) => p.status === "ACTIVE") && (
                     <div className="notice wizard-note">
                       All plans are currently drafts. Activate a plan under
-                      Systems → Restaurant POS → Plans before onboarding.
+                      Plans → Restaurant POS before onboarding.
                     </div>
                   )}
                 </>
@@ -469,8 +434,8 @@ export function ClientWizard({ lead }: { lead?: Row }) {
                         "Reserved address",
                         `${form.slug}.restaurantpos.texzora.cloud`,
                       ],
-                      ["Plan", plans?.find((p) => p.id === form.planId)?.name],
-                      ["Billing", form.billingCycle],
+                      ["Plan", planLabel(plans?.find((p) => p.id === form.planId))],
+                      ["Billing", plans?.find(p => p.id === form.planId)?.billingPeriod === "TRIAL" ? "Free Trial" : form.billingCycle === "ANNUAL" ? "Yearly" : "Monthly"],
                       ["Subscription", `${form.startDate} → ${form.endDate}`],
                       ["Trial", `${form.trialDays} days`],
                     ].map(([label, value]) => (

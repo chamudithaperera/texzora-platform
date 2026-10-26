@@ -7,6 +7,7 @@ import {
   Layers,
   Users,
   CreditCard,
+  Tags,
   Inbox,
   Activity,
   ShieldCheck,
@@ -47,6 +48,7 @@ const nav = [
   ["Dashboard", "/", LayoutDashboard],
   ["Systems", "/systems", Layers],
   ["Clients", "/clients", Users],
+  ["Plans", "/plans", Tags],
   ["Subscriptions", "/subscriptions", CreditCard],
   ["Leads", "/leads", Inbox],
   ["Activities", "/activities", Activity],
@@ -401,6 +403,8 @@ export function AdminApp() {
         />
       </ProductArea>
     );
+  else if (path === "/plans")
+    content = <ProductArea section="Plans"><Plans /></ProductArea>;
   else if (path === "/subscriptions")
     content = (
       <ProductArea section="Subscriptions">
