@@ -41,7 +41,7 @@ Marketing previews are original React/SVG components. They show sample menus, bi
 ## Screens and behavior
 
 - Restaurant `/`: responsive navigation; hero software preview; eight capability cards; four setup steps; published monthly/annual pricing; FAQ; validated request-demo form; ecosystem footer.
-- Admin `/`: actual password + TOTP authentication, password visibility, loading/errors, recovery/reset, owner activation and authenticated overview. Seven real aggregate metrics, a 14-day registration chart, recent clients/events and upcoming expirations. Empty databases show empty states.
+- Admin `/`: email/username + password authentication, password visibility, loading/errors, recovery/reset, owner activation and authenticated overview. Seven real aggregate metrics, a 14-day registration chart, recent clients/events and upcoming expirations. Empty databases show empty states.
 - `/systems`: Restaurant POS management; HR and Retail placeholders marked Coming Later.
 - `/systems/restaurant-pos`: working Overview, Clients, Add Client, Plans, Subscriptions, Activities and Settings tabs.
 - `/clients`: server search, status filtering, sorting and pagination; view/edit, suspend, reactivate and archive.
@@ -50,7 +50,7 @@ Marketing previews are original React/SVG components. They show sample menus, bi
 - `/subscriptions`: plan assignment, cycle/status/dates/allowances and manual renewal. Contracted subscription price is captured separately from later plan edits; saving a subscription deliberately applies the selected plan's current price.
 - `/leads`: real website requests, search/status filters, notes, lifecycle changes and prefilled restaurant onboarding. Conversion links the resulting tenant atomically and supports retries.
 - `/activities`: real event timeline with search and event filters. Client details show affected-client activity.
-- `/users`: create internal administrators with required TOTP, roles and enable/disable controls. Support is read-only. You cannot disable yourself.
+- `/users`: create internal administrators with passwords, roles and enable/disable controls. Support is read-only. You cannot disable yourself.
 - `/settings`: persistent platform name, support email and onboarding notes. Infrastructure boundaries are informational.
 
 Restaurant tenants have `PREPARED_FOR_PHASE_3` provisioning status, even if their administrative account is reactivated. There is no cashier/POS application, tenant deployment or fake usage feed in this phase.
@@ -64,7 +64,7 @@ npm ci
 cp .env.example .env
 ```
 
-Fill `.env` privately. Set a strong database password, a persistent encryption key (`openssl rand -base64 32`), and your initial administrator's email/password/TOTP secret. Use a 16–72 character bootstrap password and a 32–64 character uppercase Base32 TOTP secret. Enrol that secret in an authenticator using the Texzora issuer, email account name, SHA-1, six digits and 30-second period. These values are not production defaults. Keep populated `.env` files out of Git.
+Fill `.env` privately. Set a strong database password, a persistent encryption key (`openssl rand -base64 32`), and your initial administrator's email/password. Use a 16–72 character bootstrap password. These values are not production defaults. Keep populated `.env` files out of Git.
 
 ```sh
 # With Docker running:
@@ -83,11 +83,11 @@ Open `http://localhost:3001` and `http://localhost:3002`. The API listens on `80
 
 Both frontend rewrites use `API_INTERNAL_URL`, default `http://127.0.0.1:8080`; optional examples are in each new app. Next.js production rewrites capture this address at build time, so rebuild when changing it. The marketing app exposes only public API rewrites. The admin app exposes the authentication and protected API paths; authorization is always enforced by Spring.
 
-Bootstrap creates one internal admin only if the administrator table is empty. Afterwards, remove bootstrap credentials from the environment. Later admins are added through the authenticated Admin Users screen, with authenticator enrolment coordinated securely. No frontend authentication bypass or credentials in localStorage are used.
+Bootstrap creates one internal admin only if the administrator table is empty. Afterwards, remove bootstrap credentials from the environment. Later admins are added through the authenticated Admin Users screen. No frontend authentication bypass or credentials in localStorage are used.
 
 All seeded Starter/Professional/Business/Enterprise plans are private drafts. Proposed monthly amounts are LKR 4,900 / 9,900 / 17,900 / Contact Sales; annual prices are intentionally unset. Activate a plan to use it for internal onboarding. A public price requires **Active + Public visibility + Explicit price publication**. Do not publish the proposed amounts without the business owner's approval.
 
-For a demo flow, submit the public form, sign in using your configured admin and authenticator, open Leads, and use Start onboarding. The wizard copies relevant lead details and completes the missing restaurant, subscription and owner fields. Owner activation links appear once after commit; share them securely. They expire in 24 hours and only their hashes are stored. Replacement links invalidate earlier unused activation links. Activation sets the owner's password; it does not log the owner into admin or create a live POS.
+For a demo flow, submit the public form, sign in using your configured admin username/email and password, open Leads, and use Start onboarding. The wizard copies relevant lead details and completes the missing restaurant, subscription and owner fields. Owner activation links appear once after commit; share them securely. They expire in 24 hours and only their hashes are stored. Replacement links invalidate earlier unused activation links. Activation sets the owner's password; it does not log the owner into admin or create a live POS.
 
 ## Required environment
 
@@ -98,14 +98,14 @@ For a demo flow, submit the public form, sign in using your configured admin and
 | `ENCRYPTION_KEY` | Required Base64 encoding of 32 random bytes; encrypts stored TOTP secrets with AES-GCM; preserve securely |
 | `COOKIE_SECURE` | `true` by default; `false` only for local HTTP |
 | `ADMIN_URL` | Canonical administrator origin, used in recovery links |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_TOTP` | One-time initial admin provisioning |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | One-time initial admin provisioning |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `MAIL_FROM` | Recovery email transport; configure and verify before production |
 | `TRUSTED_PROXY_CIDRS` | Optional comma-separated allowlist of isolated ingress/Next proxy IP ranges; empty ignores all forwarded client IPs |
 | `PORT` | API port, default 8080 |
 | `API_INTERNAL_URL` | Frontend build/dev upstream, set separately in each frontend or build arguments |
 | `TEST_DATABASE_URL`, `TEST_DATABASE_USER`, `TEST_DATABASE_PASSWORD` | Disposable integration database; tests truncate their tables |
 
-The recovery endpoint always returns the same eligibility-safe response. It sends a 30-minute reset link only when a matching enabled identity and `MAIL_FROM` are configured. Failed delivery invalidates the token. SMTP failure is not reported as account existence. Reset revokes existing JDBC sessions and retains MFA. Real SMTP delivery could not be verified without mail configuration; it must be exercised in staging. The current owner invitation handoff is an administrator copying the one-time link, rather than automated owner email.
+The recovery endpoint always returns the same eligibility-safe response. It sends a 30-minute reset link only when a matching enabled identity and `MAIL_FROM` are configured. Failed delivery invalidates the token. SMTP failure is not reported as account existence. Reset revokes existing JDBC sessions. Real SMTP delivery could not be verified without mail configuration; it must be exercised in staging. The current owner invitation handoff is an administrator copying the one-time link, rather than automated owner email.
 
 ## API inventory
 
@@ -117,8 +117,7 @@ All endpoints use JSON. Successful responses contain resource objects/arrays, pa
 | `GET /api/public/plans` | Only active, visible, explicitly published plans/prices; no draft fields |
 | `POST /api/public/leads` | Validated persistent demo request, honeypot, elapsed-time check, durable rate limit |
 | `GET /api/auth/csrf` | Session-backed CSRF token |
-| `POST /api/auth/login` | Verify password; create five-minute pending-MFA session only |
-| `POST /api/auth/mfa` | Verify six-digit TOTP; prevent timestep reuse; rotate session; audit login |
+| `POST /api/auth/login` | Verify email/username and password; rotate and authenticate session; audit login |
 | `GET /api/auth/me` | Current authenticated admin identity and role |
 | `POST /api/auth/logout` | Invalidate session and remove cookie |
 | `POST /api/auth/recover` | Eligibility-safe recovery request and configured SMTP delivery |
@@ -147,13 +146,13 @@ All endpoints use JSON. Successful responses contain resource objects/arrays, pa
 
 Protected reads require an enabled internal `SUPER_ADMIN` or `SUPPORT` identity. All mutations require `SUPER_ADMIN`. Administrator accounts are rechecked on each privileged request, so disable/role changes invalidate old access. Mutations require Spring's CSRF token in `X-CSRF-TOKEN`; the unauthenticated public demo endpoint is deliberately exempt and independently protected against spam. Production cookies are host-scoped with no shared cookie domain. Localhost ports share a cookie jar during local development; use separate local hostnames if testing strict host isolation.
 
-Authentication and lead rate counters are persistent PostgreSQL buckets, with hourly cleanup. Auth has both per-identity and per-IP checks. In production, ingress must overwrite `X-Texzora-Client-IP` and the API must trust only the private Next/ingress network; otherwise all users behind Next share the fallback proxy IP limit. Never enable forwarded-IP trust on an API reachable directly from the Internet. See `deployment/nginx.conf.example` for header overwrites. TOTP secrets are encrypted, passwords use BCrypt cost 12, one-time tokens use SHA-256 digests, and raw credentials/tokens are omitted from entity JSON and activity metadata. Activation/reset links use URL fragments to avoid sending tokens in initial page request logs.
+Authentication and lead rate counters are persistent PostgreSQL buckets, with hourly cleanup. Auth has both per-identity and per-IP checks. In production, ingress must overwrite `X-Texzora-Client-IP` and the API must trust only the private Next/ingress network; otherwise all users behind Next share the fallback proxy IP limit. Never enable forwarded-IP trust on an API reachable directly from the Internet. See `deployment/nginx.conf.example` for header overwrites. Legacy TOTP secrets remain encrypted for data compatibility but are no longer used for sign-in; passwords use BCrypt cost 12, one-time tokens use SHA-256 digests, and raw credentials/tokens are omitted from entity JSON and activity metadata. Activation/reset links use URL fragments to avoid sending tokens in initial page request logs.
 
 ## Database and transactional boundaries
 
 Flyway `V1__platform.sql` creates:
 
-- `admin_identity` (internal identities; encrypted MFA; roles)
+- `admin_identity` (internal identities; password authentication; roles)
 - `tenant` (restaurant profile; unique slug; retry key and fingerprint; provisioning state)
 - `owner_identity`, `owner_membership` (separate restaurant identities and tenant-scoped memberships)
 - `branch`, `hostname_reservation` (primary branch; globally unique reserved hostname)
@@ -200,5 +199,7 @@ The Nginx example only covers the two new apps and does not replace the existing
 3. Connect POS login to the separate owner identities, enforce subscription allowances/permissions, and establish the tenant runtime lifecycle. Current admin sessions must never grant owner/POS access implicitly.
 4. Add real menu/order/kitchen/inventory/staff/reporting workflows. Replace marketing concepts only with verified product capabilities. Sales/usage dashboards remain unavailable until then.
 5. Add payment-provider integration, automatic billing/renewal/expiry jobs and invoice rules if required. Current subscription management is manual and MRR is contractual.
-6. Establish production SMTP monitoring and any automated invitation delivery. Administrator TOTP enrolment is currently coordinated through secure provisioning; self-service MFA replacement/recovery procedures need a verified operational process.
+6. Establish production SMTP monitoring and any automated invitation delivery.
 7. At larger scale, move remaining small administrative aggregate/filter lists into paginated/aggregated database queries, and apply retention/export policy to leads and audit records. This is a functioning initial administration release, not a claim of completed production capacity/security certification.
+
+Administrator sign-in uses email or username plus password. There is no authenticator challenge or MFA endpoint. Existing MFA columns are retained to avoid a destructive database migration. CSRF, rate limits, secure sessions, password hashing and role checks remain active.

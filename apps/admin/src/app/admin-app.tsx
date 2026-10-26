@@ -133,7 +133,6 @@ export function PageHeader({
 }
 function Login({ onLogin }: { onLogin: () => void }) {
   const [show, setShow] = useState(false);
-  const [mfa, setMfa] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -171,7 +170,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
         );
         setMessage(
           r.message ||
-            "Your password has been reset. Sign in with your authenticator.",
+            "Your password has been reset. Sign in with your email or username and password.",
         );
         setLink(null);
       } else if (recovery) {
@@ -179,15 +178,12 @@ function Login({ onLogin }: { onLogin: () => void }) {
           email: f.get("identity"),
         });
         setMessage(r.message);
-      } else if (mfa) {
-        await api("/auth/mfa", "POST", { code: f.get("code") });
-        onLogin();
       } else {
         await api("/auth/login", "POST", {
           identity: f.get("identity"),
           password: f.get("password"),
         });
-        setMfa(true);
+        onLogin();
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to sign in.");
@@ -229,11 +225,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
             <ShieldCheck size={23} strokeWidth={1.4} />
           </span>
           <span className="eyebrow">
-            {link
-              ? "ACCOUNT SECURITY"
-              : mfa
-                ? "SECOND VERIFICATION"
-                : "SECURE PLATFORM ACCESS"}
+            {link ? "ACCOUNT SECURITY" : "SECURE PLATFORM ACCESS"}
           </span>
           <h2>
             {link
@@ -242,21 +234,17 @@ function Login({ onLogin }: { onLogin: () => void }) {
                 : "Choose a new password."
               : recovery
                 ? "Reset your password."
-                : mfa
-                  ? "One more step."
-                  : "Sign in to Texzora."}
+                : "Sign in to Texzora."}
           </h2>
           <p>
             {link
               ? "Set a password of at least 12 characters."
               : recovery
                 ? "We’ll send recovery instructions to your registered email."
-                : mfa
-                  ? "Enter the six-digit code from your authenticator app."
-                  : "Use your administrator account to continue."}
+                : "Use your email or username and password to continue."}
           </p>
-          <form onSubmit={submit} key={`${mfa}-${recovery}-${link?.mode}`}>
-            {!mfa && !link && (
+          <form onSubmit={submit} key={`${recovery}-${link?.mode}`}>
+            {!link && (
               <FormField
                 label={recovery ? "Email address" : "Email or username"}
               >
@@ -269,43 +257,28 @@ function Login({ onLogin }: { onLogin: () => void }) {
                 />
               </FormField>
             )}
-            {mfa && !link ? (
-              <FormField label="Authenticator code">
-                <input
-                  name="code"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  minLength={6}
-                  required
-                  autoComplete="one-time-code"
-                  autoFocus
-                />
+            {(!recovery || link) && (
+              <FormField label={link ? "New password" : "Password"}>
+                <div className="password-field">
+                  <input
+                    name="password"
+                    type={show ? "text" : "password"}
+                    required
+                    minLength={link ? 12 : 1}
+                    maxLength={72}
+                    autoComplete={link ? "new-password" : "current-password"}
+                  />
+                  <button
+                    type="button"
+                    aria-label={show ? "Hide password" : "Show password"}
+                    onClick={() => setShow(!show)}
+                  >
+                    {show ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </FormField>
-            ) : (
-              (!recovery || link) && (
-                <FormField label={link ? "New password" : "Password"}>
-                  <div className="password-field">
-                    <input
-                      name="password"
-                      type={show ? "text" : "password"}
-                      required
-                      minLength={link ? 12 : 1}
-                      maxLength={72}
-                      autoComplete={link ? "new-password" : "current-password"}
-                    />
-                    <button
-                      type="button"
-                      aria-label={show ? "Hide password" : "Show password"}
-                      onClick={() => setShow(!show)}
-                    >
-                      {show ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                </FormField>
-              )
             )}
-            {!mfa && !link && !recovery && (
+            {!link && !recovery && (
               <button
                 type="button"
                 className="text-button recovery-link"
@@ -334,17 +307,14 @@ function Login({ onLogin }: { onLogin: () => void }) {
                   ? "Save password"
                   : recovery
                     ? "Send recovery link"
-                    : mfa
-                      ? "Verify & sign in"
-                      : "Continue securely"}
+                    : "Sign in"}
               <ArrowUpRight size={15} />
             </button>
-            {(mfa || recovery || link) && (
+            {(recovery || link) && (
               <button
                 type="button"
                 className="text-button"
                 onClick={() => {
-                  setMfa(false);
                   setRecovery(false);
                   setLink(null);
                   setError("");
@@ -358,7 +328,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
           <div className="login-security">
             <ShieldCheck size={13} />
             <span>
-              Session protected · Multi-factor authentication required
+              Session protected
             </span>
           </div>
         </div>

@@ -67,7 +67,7 @@ Required `.env` values:
 - `IMAGE_TAG`: the full commit SHA deployed; the script supplies it for the first release and saves it on success.
 - Unique `DATABASE_PASSWORD`; generate a long random value, e.g. `openssl rand -hex 32`.
 - `ENCRYPTION_KEY`: generate once with `openssl rand -base64 32`; preserve permanently and securely off-server.
-- Bootstrap email, unique password (16–72 characters), and a 32+ character Base32 TOTP secret enrolled in your authenticator.
+- Bootstrap email and unique password (16–72 characters).
 - SMTP values for admin recovery/invitations. Empty SMTP values will not deliver mail.
 - Optional corporate contact settings: Resend key, verified sender and recipient; Upstash REST settings for a shared contact rate limiter. The corporate contact form remains disabled until Resend values are supplied. Its configuration now reads runtime secrets, so no secret build arguments are needed.
 
@@ -142,7 +142,7 @@ Keep only the required public HTTP/HTTPS and existing SSH/application rules. No 
 
 ## 7. Verify, back up, and recover
 
-Check all three public sites, admin CSRF/login/MFA, restaurant demo submission, plans, real recovery email and corporate contact delivery if configured. Test MThreads login and a core ride/admin flow before and after. Watch shared host RAM, CPU, disk and response times under traffic. The current code is a platform/admin plus marketing sites; it is not a completed live tenant POS application.
+Check all three public sites, admin CSRF and username/email + password login, restaurant demo submission, plans, real recovery email and corporate contact delivery if configured. Test MThreads login and a core ride/admin flow before and after. Watch shared host RAM, CPU, disk and response times under traffic. The current code is a platform/admin plus marketing sites; it is not a completed live tenant POS application.
 
 After confirming initial admin access, remove the three `BOOTSTRAP_ADMIN_*` entries from the private `.env` and recreate only the API:
 

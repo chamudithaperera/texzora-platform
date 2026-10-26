@@ -41,4 +41,3 @@ texzora:
   mail-from: ${MAIL_FROM:}
   bootstrap-email: ${BOOTSTRAP_ADMIN_EMAIL:}
   bootstrap-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
-  bootstrap-totp: ${BOOTSTRAP_ADMIN_TOTP:}

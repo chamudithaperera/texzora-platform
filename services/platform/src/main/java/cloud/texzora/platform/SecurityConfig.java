@@ -34,7 +34,6 @@ public class SecurityConfig {
                         "/api/public/**",
                         "/api/auth/csrf",
                         "/api/auth/login",
-                        "/api/auth/mfa",
                         "/api/auth/recover",
                         "/api/auth/reset",
                         "/api/auth/activate",

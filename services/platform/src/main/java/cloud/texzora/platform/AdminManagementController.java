@@ -16,17 +16,14 @@ import org.springframework.web.bind.annotation.*;
 public class AdminManagementController {
   private final AdminIdentityRepository admins;
   private final AuditService audit;
-  private final Secrets secrets;
   private final org.springframework.security.crypto.password.PasswordEncoder encoder;
 
   public AdminManagementController(
       AdminIdentityRepository admins,
       AuditService audit,
-      Secrets secrets,
       org.springframework.security.crypto.password.PasswordEncoder encoder) {
     this.admins = admins;
     this.audit = audit;
-    this.secrets = secrets;
     this.encoder = encoder;
   }
 
@@ -40,7 +37,6 @@ public class AdminManagementController {
       @Email @NotBlank String email,
       @NotBlank @Pattern(regexp = "[a-zA-Z0-9_.-]{3,40}") String username,
       @Size(min = 16, max = 72) @NotNull String password,
-      @Pattern(regexp = "[A-Z2-7]{32,64}") @NotNull String totpSecret,
       @Pattern(regexp = "SUPER_ADMIN|SUPPORT") @NotNull String role) {}
 
   @PostMapping("/admin/users")
@@ -51,11 +47,11 @@ public class AdminManagementController {
     a.email = d.email.toLowerCase(Locale.ROOT);
     a.username = d.username.toLowerCase(Locale.ROOT);
     a.passwordHash = encoder.encode(d.password);
-    a.totpSecret = secrets.encrypt(d.totpSecret);
+    a.totpSecret = "";
     a.role = d.role;
     a.enabled = true;
     a.lastTotpStep = -1;
-    audit.record("Admin Created", null, a.email + "; MFA required");
+    audit.record("Admin Created", null, a.email);
     return admins.save(a);
   }
 

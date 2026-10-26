@@ -309,45 +309,52 @@ class PlatformIntegrationTest {
   }
 
   @Test
-  void realLoginRequiresMfaAndRejectsReplay() throws Exception {
-    mvc.perform(
-            post("/api/auth/login")
-                .with(csrf())
-                .contentType("application/json")
-                .content(body(Map.of("identity", EMAIL, "password", "wrong"))))
+  void passwordLoginAcceptsEmailAndUsernameAndCreatesAuthenticatedSession() throws Exception {
+    mvc.perform(post("/api/auth/login").contentType("application/json")
+            .content(body(Map.of("identity", EMAIL, "password", "integration-password-only"))))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
+            .content(body(Map.of("identity", EMAIL, "password", "wrong"))))
         .andExpect(status().isUnauthorized());
-    var login =
-        mvc.perform(
-                post("/api/auth/login")
-                    .with(csrf())
-                    .contentType("application/json")
-                    .content(
-                        body(Map.of("identity", EMAIL, "password", "integration-password-only"))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.mfaRequired").value(true))
-            .andReturn();
-    var session = login.getResponse().getCookies();
-    mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
-    String code = totp();
-    var verified =
-        mvc.perform(
-                post("/api/auth/mfa")
-                    .cookie(session)
-                    .with(csrf())
-                    .contentType("application/json")
-                    .content(body(Map.of("code", code))))
-            .andExpect(status().isOk())
-            .andReturn();
-    var secure = verified.getResponse().getCookies();
-    mvc.perform(get("/api/auth/me").cookie(secure))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.role").value("SUPER_ADMIN"));
-    assertTrue(audit.findAll().stream().anyMatch(e -> e.eventType.equals("Admin Login")));
-    assertEquals(
-        -1,
-        Secrets.totpStep(
-            SECRET, code, Instant.now().getEpochSecond() / 30, Instant.now().getEpochSecond()));
-    mvc.perform(post("/api/auth/logout").cookie(secure).with(csrf())).andExpect(status().isOk());
+    assertEquals(1, db.queryForObject("SELECT hits FROM rate_bucket WHERE bucket_key=?",
+        Integer.class, "login-id:" + secrets.hash(EMAIL)));
+    for (String identity : List.of(EMAIL.toUpperCase(Locale.ROOT), "TESTADMIN")) {
+      var login = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
+              .content(body(Map.of("identity", identity, "password", "integration-password-only"))))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.role").value("SUPER_ADMIN"))
+          .andExpect(jsonPath("$.mfaRequired").doesNotExist()).andReturn();
+      var session = login.getResponse().getCookies();
+      mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.email").value(EMAIL));
+      mvc.perform(post("/api/auth/logout").cookie(session).with(csrf()))
+          .andExpect(status().isOk());
+      mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+    }
+    mvc.perform(post("/api/auth/mfa").with(csrf()).contentType("application/json")
+            .content(body(Map.of("code", "123456")))).andExpect(status().isUnauthorized());
+    assertTrue(audit.findAll().stream().anyMatch(e -> e.eventType.equals("Admin Login")
+        && e.metadata.equals("Password verified")));
+    var identity = admins.findAll().get(0);
+    identity.enabled = false;
+    admins.save(identity);
+    mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
+            .content(body(Map.of("identity", EMAIL, "password", "integration-password-only"))))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void newAdministratorDoesNotNeedAuthenticatorProvisioning() throws Exception {
+    mvc.perform(post("/api/admin/users").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())
+            .contentType("application/json").content(body(Map.of(
+                "email", "support@example.test", "username", "support.user",
+                "password", "support-password-only", "role", "SUPPORT"))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.totpSecret").doesNotExist());
+    var login = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
+            .content(body(Map.of("identity", "support.user", "password", "support-password-only"))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("SUPPORT")).andReturn();
+    mvc.perform(get("/api/auth/me").cookie(login.getResponse().getCookies()))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("SUPPORT"));
   }
 
   @Test
@@ -459,7 +466,7 @@ class PlatformIntegrationTest {
   }
 
   @Test
-  void tokenExpiryAndPasswordResetRetainMfa() throws Exception {
+  void tokenExpiryAndPasswordResetPreserveIdentity() throws Exception {
     var identity = admins.findAll().get(0);
     String raw = secrets.token();
     db.update(
@@ -606,29 +613,4 @@ class PlatformIntegrationTest {
         .andExpect(jsonPath("$.total").value(0));
   }
 
-  static String totp() throws Exception {
-    String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    var out = new java.io.ByteArrayOutputStream();
-    int buffer = 0, bits = 0;
-    for (char c : SECRET.toCharArray()) {
-      buffer = (buffer << 5) | alphabet.indexOf(c);
-      bits += 5;
-      if (bits >= 8) {
-        bits -= 8;
-        out.write((buffer >> bits) & 255);
-      }
-    }
-    var mac = javax.crypto.Mac.getInstance("HmacSHA1");
-    mac.init(new javax.crypto.spec.SecretKeySpec(out.toByteArray(), "HmacSHA1"));
-    byte[] h =
-        mac.doFinal(
-            java.nio.ByteBuffer.allocate(8).putLong(Instant.now().getEpochSecond() / 30).array());
-    int o = h[19] & 15;
-    int value =
-        ((h[o] & 127) << 24)
-            | ((h[o + 1] & 255) << 16)
-            | ((h[o + 2] & 255) << 8)
-            | (h[o + 3] & 255);
-    return String.format("%06d", value % 1000000);
-  }
 }

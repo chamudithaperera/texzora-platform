@@ -69,8 +69,6 @@ public class AuthController {
   record Login(
       @NotBlank @Size(max = 254) String identity, @NotBlank @Size(max = 100) String password) {}
 
-  record Mfa(@Pattern(regexp = "[0-9]{6}") @NotNull String code) {}
-
   record Recovery(@Email @NotBlank String email) {}
 
   record Reset(@NotBlank String token, @Size(min = 12, max = 72) @NotNull String password) {}
@@ -81,7 +79,9 @@ public class AuthController {
   }
 
   @PostMapping("/login")
-  public Map<String, Object> login(@Valid @RequestBody Login input, HttpServletRequest req) {
+  @Transactional
+  public Map<String, Object> login(
+      @Valid @RequestBody Login input, HttpServletRequest req, HttpServletResponse res) {
     rates.check("login-ip:" + requestClient.address(req), 30);
     rates.check("login-id:" + secrets.hash(input.identity.toLowerCase()), 10);
     var found = admins.findByEmailIgnoreCaseOrUsernameIgnoreCase(input.identity, input.identity);
@@ -92,46 +92,15 @@ public class AuthController {
     if (!encoder.matches(input.password, hash) || found.isEmpty() || !found.get().enabled)
       throw new Problem(401, "The credentials could not be verified.");
     if (req.getSession(false) != null) req.getSession().invalidate();
-    var session = req.getSession(true);
-    session.setAttribute("pendingAdmin", found.get().id.toString());
-    session.setAttribute("pendingUntil", Instant.now().plusSeconds(300).getEpochSecond());
-    return Map.of("mfaRequired", true);
-  }
-
-  @PostMapping("/mfa")
-  @Transactional
-  public Map<String, Object> mfa(
-      @Valid @RequestBody Mfa input, HttpServletRequest req, HttpServletResponse res) {
-    rates.check("mfa:" + requestClient.address(req), 15);
-    var session = req.getSession(false);
-    if (session == null
-        || session.getAttribute("pendingAdmin") == null
-        || (Long) session.getAttribute("pendingUntil") < Instant.now().getEpochSecond())
-      throw new Problem(401, "Your login has expired. Please sign in again.");
-    var a =
-        em.find(
-            AdminIdentity.class,
-            UUID.fromString((String) session.getAttribute("pendingAdmin")),
-            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-    if (a == null || !a.enabled) throw new Problem(401, "Account unavailable.");
-    long step =
-        Secrets.totpStep(
-            secrets.decrypt(a.totpSecret),
-            input.code,
-            a.lastTotpStep,
-            Instant.now().getEpochSecond());
-    if (step < 0) throw new Problem(401, "The verification code is invalid or was already used.");
-    a.lastTotpStep = step;
-    admins.saveAndFlush(a);
-    session.invalidate();
     req.getSession(true);
+    var a = found.get();
     var context = SecurityContextHolder.createEmptyContext();
     context.setAuthentication(
         UsernamePasswordAuthenticationToken.authenticated(
             a.email, null, List.of(new SimpleGrantedAuthority("ROLE_" + a.role))));
     SecurityContextHolder.setContext(context);
     contexts.saveContext(context, req, res);
-    audit.record("Admin Login", null, "MFA verified");
+    audit.record("Admin Login", null, "Password verified");
     return Map.of("email", a.email, "role", a.role);
   }
 
@@ -166,7 +135,7 @@ public class AuthController {
               + adminUrl
               + "/#reset="
               + raw
-              + "\nMFA remains required.");
+              + "\nSign in using your email or username and new password.");
       try {
         mail.send(message);
       } catch (Exception ignored) {
@@ -190,7 +159,7 @@ public class AuthController {
     em.createNativeQuery("DELETE FROM spring_session WHERE principal_name = :email")
         .setParameter("email", a.email)
         .executeUpdate();
-    audit.record("Admin Password Reset", null, "All sessions revoked; MFA retained");
+    audit.record("Admin Password Reset", null, "All sessions revoked");
     return Map.of("ok", true);
   }
 
@@ -231,33 +200,27 @@ public class AuthController {
 class BootstrapAdmin implements CommandLineRunner {
   private final AdminIdentityRepository admins;
   private final PasswordEncoder passwords;
-  private final Secrets secrets;
-
   @Value("${texzora.bootstrap-email}")
   String email;
 
   @Value("${texzora.bootstrap-password}")
   String password;
 
-  @Value("${texzora.bootstrap-totp}")
-  String totp;
-
-  BootstrapAdmin(AdminIdentityRepository a, PasswordEncoder p, Secrets s) {
+  BootstrapAdmin(AdminIdentityRepository a, PasswordEncoder p) {
     admins = a;
     passwords = p;
-    secrets = s;
   }
 
   public void run(String... args) {
     if (admins.count() != 0 || email.isBlank()) return;
-    if (password.length() < 16 || password.length() > 72 || !totp.matches("[A-Z2-7]{32,64}"))
+    if (password.length() < 16 || password.length() > 72)
       throw new IllegalStateException(
-          "Bootstrap requires a 16–72 character password and a 32+ character Base32 MFA secret");
+          "Bootstrap requires a 16–72 character password");
     var a = new AdminIdentity();
     a.email = email.toLowerCase(Locale.ROOT);
     a.username = email.toLowerCase(Locale.ROOT);
     a.passwordHash = passwords.encode(password);
-    a.totpSecret = secrets.encrypt(totp);
+    a.totpSecret = "";
     a.role = "SUPER_ADMIN";
     a.enabled = true;
     a.lastTotpStep = -1;

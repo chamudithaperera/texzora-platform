@@ -913,7 +913,7 @@ export function AdminUsers() {
       <PageHeader
         label="PLATFORM / ADMINISTRATORS"
         title="A trusted team. Clear access."
-        description="Internal Texzora identities are separate from restaurant owners. MFA is required for every administrator."
+        description="Internal Texzora identities are separate from restaurant owners. Administrators sign in with their email or username and password."
         action={
           <button
             className="button"
@@ -922,7 +922,6 @@ export function AdminUsers() {
                 email: "",
                 username: "",
                 password: "",
-                totpSecret: "",
                 role: "SUPPORT",
               })
             }
@@ -943,7 +942,6 @@ export function AdminUsers() {
                   "Administrator",
                   "Username",
                   "Role",
-                  "MFA",
                   "Status",
                   "Actions",
                 ].map((x) => (
@@ -963,11 +961,6 @@ export function AdminUsers() {
                   </td>
                   <td>{a.username}</td>
                   <td>{a.role}</td>
-                  <td>
-                    <span className="mfa-status">
-                      <ShieldCheck size={13} /> Required
-                    </span>
-                  </td>
                   <td>
                     <StatusBadge>
                       {a.enabled ? "Enabled" : "Disabled"}
@@ -1009,11 +1002,6 @@ export function AdminUsers() {
           title="Add internal administrator"
           onClose={() => setEditing(null)}
         >
-          <div className="notice dialog-notice">
-            Provision a Base32 authenticator secret through a secure channel
-            before creating this account. No production credentials are
-            prefilled or stored in the browser.
-          </div>
           <Editor
             fields={[
               { name: "email", label: "Email", type: "email" },
@@ -1021,11 +1009,6 @@ export function AdminUsers() {
               {
                 name: "password",
                 label: "Initial password (16–72 characters)",
-                type: "password",
-              },
-              {
-                name: "totpSecret",
-                label: "Authenticator secret (32+ uppercase Base32 characters)",
                 type: "password",
               },
               {
