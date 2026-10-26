@@ -85,6 +85,7 @@ export default function SalesPos() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [settings, setSettings] = useState<Settings>();
+  const [catalogReady, setCatalogReady] = useState(false);
   const [cart, setCart] = useState<Line[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState<Pending>();
@@ -165,6 +166,7 @@ export default function SalesPos() {
     setCategories(menu.categories);
     setItems(menu.items);
     setSettings(config);
+    setCatalogReady(true);
     return menu;
   }, [request]);
   useEffect(() => {
@@ -320,15 +322,18 @@ export default function SalesPos() {
         throw e;
       }
     });
-  if (!member)
+  if (!member || !catalogReady)
     return (
       <main className="login">
         <section className="card">
-          <h1>Opening POS…</h1>
+          <h1>{error ? "Unable to open POS" : "Opening POS…"}</h1>
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
+          )}
+          {error && (
+            <button onClick={() => location.reload()}>Retry connection</button>
           )}
           <a href={`/${slug}`}>Return to sign-in</a>
         </section>

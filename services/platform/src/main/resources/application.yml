@@ -39,6 +39,7 @@ spring:
       fail-on-unknown-properties: true
       accept-float-as-int: false
 texzora:
+  require-restricted-runtime: ${REQUIRE_RESTRICTED_RUNTIME:false}
   trusted-proxy-cidrs: ${TRUSTED_PROXY_CIDRS:}
   encryption-key: ${ENCRYPTION_KEY}
   admin-url: ${ADMIN_URL:http://localhost:3002}

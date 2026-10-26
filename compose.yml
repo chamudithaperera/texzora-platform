@@ -35,6 +35,7 @@ services:
       DATABASE_USER: texzora_runtime
       DATABASE_PASSWORD: ${DATABASE_RUNTIME_PASSWORD:-not-provisioned}
       SPRING_FLYWAY_ENABLED: "false"
+      REQUIRE_RESTRICTED_RUNTIME: "true"
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a base64-encoded 32-byte ENCRYPTION_KEY}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       POS_DOMAIN: ${POS_DOMAIN:-restaurantpos.texzora.cloud}

@@ -915,6 +915,7 @@ class PlatformIntegrationTest {
       connection.setAutoCommit(false);
       try(var statement=connection.createStatement()){
         statement.execute("set local role texzora_runtime");
+        new RuntimeDatabaseGuard(new JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection,true)),true).afterPropertiesSet();
         try(var rows=statement.executeQuery("select count(*) from pos_sale")){rows.next();assertEquals(0,rows.getInt(1));}
         statement.execute("select set_config('texzora.tenant_id','"+f.tenant+"',true)");
         try(var rows=statement.executeQuery("select count(*) from pos_sale")){rows.next();assertEquals(1,rows.getInt(1));}
