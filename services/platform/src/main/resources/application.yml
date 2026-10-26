@@ -13,6 +13,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/texzora}
     username: ${DATABASE_USER:texzora}
     password: ${DATABASE_PASSWORD}
+  flyway:
+    user: ${DATABASE_MIGRATION_USER:${DATABASE_USER:texzora}}
+    password: ${DATABASE_MIGRATION_PASSWORD:${DATABASE_PASSWORD:}}
   jpa:
     open-in-view: false
     hibernate:

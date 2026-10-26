@@ -10,7 +10,7 @@ export async function proxy(req: NextRequest) {
   try {
     const target = new URL(path + req.nextUrl.search, process.env.POS_INTERNAL_URL || "http://127.0.0.1:3003");
     const headers: Record<string, string> = {};
-    for (const key of ["host", "accept", "content-type", "cookie", "origin", "x-csrf-token", "rsc", "next-router-state-tree", "next-router-prefetch", "next-url", "x-tenant-id", "x-tenant-slug", "x-restaurant-slug"]) {
+    for (const key of ["host", "accept", "content-type", "cookie", "origin", "x-csrf-token", "idempotency-key", "rsc", "next-router-state-tree", "next-router-prefetch", "next-url", "x-tenant-id", "x-tenant-slug", "x-restaurant-slug"]) {
       const value = req.headers.get(key); if (value) headers[key] = value;
     }
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.from(await req.arrayBuffer());

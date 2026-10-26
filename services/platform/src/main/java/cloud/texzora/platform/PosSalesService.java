@@ -1,0 +1,123 @@
+package cloud.texzora.platform;
+
+import static cloud.texzora.platform.Errors.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.math.*;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class PosSalesService {
+  private final PosAccess access; private final JdbcTemplate db; private final AuditService audit;
+  private final ObjectMapper json; private final Secrets secrets;
+  public PosSalesService(PosAccess access,JdbcTemplate db,AuditService audit,ObjectMapper json,Secrets secrets) { this.access=access;this.db=db;this.audit=audit;this.json=json;this.secrets=secrets; }
+  public record CategoryInput(@NotBlank @Size(max=100) String name,boolean archived,@Min(0) long version) {}
+  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,boolean available,boolean archived,@Min(0) long version) {}
+  public record SettingsInput(@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal taxRate,@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal serviceRate,@Min(0) long version) {}
+  public record LineInput(@NotNull UUID itemId,@Min(1) @Max(999) int quantity,@Min(0) long version) {}
+  public record QuoteInput(@NotEmpty @Size(max=100) List<@Valid LineInput> lines,@Min(0) long settingsVersion) {}
+  public record PaymentInput(@NotNull @Valid QuoteInput quote,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal expectedTotal,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal tendered) {}
+  record Scope(Tenant tenant,OwnerIdentity owner) {}
+  private Scope scope(HttpServletRequest req,String slug,String principal) {
+    var tenant=access.tenant(req,slug);var owner=access.member(tenant,principal);
+    db.queryForObject("select set_config('texzora.tenant_id',?,true)",String.class,tenant.id.toString());
+    db.update("insert into pos_settings(tenant_id) values (?) on conflict do nothing",tenant.id);
+    return new Scope(tenant,owner);
+  }
+  private void branch(UUID tenant,UUID branch) {
+    if(db.queryForObject("select count(*) from branch where tenant_id=? and id=?",Integer.class,tenant,branch)!=1) throw new Problem(404,"Branch not found.");
+  }
+  private Map<String,Object> one(String sql,Object...args) {
+    var rows=db.queryForList(sql,args);if(rows.size()!=1)throw new Problem(404,"Record not found.");return rows.get(0);
+  }
+  private static final String CATEGORY="select id,name,archived,version from pos_category where tenant_id=?";
+  private static final String ITEM="select id,category_id as \"categoryId\",name,description,price::text as price,available,archived,version from pos_item where tenant_id=?";
+  private Map<String,Object> settings(UUID tenant) { return one("select tax_rate::text as \"taxRate\",service_rate::text as \"serviceRate\",version from pos_settings where tenant_id=?",tenant); }
+  public Object menu(HttpServletRequest req,String slug,String principal) {
+    var s=scope(req,slug,principal);return Map.of("categories",db.queryForList(CATEGORY+" order by name,id",s.tenant.id),"items",db.queryForList(ITEM+" order by name,id",s.tenant.id));
+  }
+  public Object category(HttpServletRequest req,String slug,String principal,UUID id,CategoryInput in) {
+    var s=scope(req,slug,principal);
+    if(id==null){id=UUID.randomUUID();db.update("insert into pos_category(id,tenant_id,name,archived) values (?,?,?,?)",id,s.tenant.id,in.name.trim(),in.archived);}
+    else if(db.update("update pos_category set name=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.name.trim(),in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Category changed or unavailable. Reload and try again.");
+    audit.record("POS Category Updated",s.tenant.id,id.toString());return one(CATEGORY+" and id=?",s.tenant.id,id);
+  }
+  public Object item(HttpServletRequest req,String slug,String principal,UUID id,ItemInput in) {
+    var s=scope(req,slug,principal);
+    one(CATEGORY+" and id=? for share",s.tenant.id,in.categoryId);
+    if(id==null){id=UUID.randomUUID();db.update("insert into pos_item(id,tenant_id,category_id,name,description,price,available,archived) values (?,?,?,?,?,?,?,?)",id,s.tenant.id,in.categoryId,in.name.trim(),in.description.trim(),in.price,in.available,in.archived);}
+    else if(db.update("update pos_item set category_id=?,name=?,description=?,price=?,available=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.categoryId,in.name.trim(),in.description.trim(),in.price,in.available,in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Item changed or unavailable. Reload and try again.");
+    audit.record("POS Item Updated",s.tenant.id,id.toString());return one(ITEM+" and id=?",s.tenant.id,id);
+  }
+  public Object settings(HttpServletRequest req,String slug,String principal){return settings(scope(req,slug,principal).tenant.id);}
+  public Object settings(HttpServletRequest req,String slug,String principal,SettingsInput in){
+    var s=scope(req,slug,principal);
+    if(db.update("update pos_settings set tax_rate=?,service_rate=?,version=version+1 where tenant_id=? and version=?",in.taxRate,in.serviceRate,s.tenant.id,in.version)!=1)throw new Problem(409,"Settings changed. Reload and try again.");
+    audit.record("POS Charges Updated",s.tenant.id,"Tax and service rates updated");return settings(s.tenant.id);
+  }
+  private Map<String,Object> calculate(UUID tenant,QuoteInput input) {
+    var settings=one("select * from pos_settings where tenant_id=? for share",tenant);
+    if(((Number)settings.get("version")).longValue()!=input.settingsVersion)throw new Problem(409,"Charges changed. Reload the menu and review your totals.");
+    var lines=new ArrayList<Map<String,Object>>();BigDecimal subtotal=BigDecimal.ZERO;
+    var ids=new HashSet<UUID>();
+    // Stable lock order prevents checkout deadlocks across item sets.
+    for(var line:input.lines.stream().sorted(Comparator.comparing(l->l.itemId.toString())).toList()){
+      if(!ids.add(line.itemId))throw new Problem(400,"Combine duplicate items into one line.");
+      var item=one("select i.id,i.name,i.price,i.version,i.available,i.archived,c.archived as category_archived from pos_item i join pos_category c on c.tenant_id=i.tenant_id and c.id=i.category_id where i.tenant_id=? and i.id=? for share of i,c",tenant,line.itemId);
+      if(!Boolean.TRUE.equals(item.get("available"))||Boolean.TRUE.equals(item.get("archived"))||Boolean.TRUE.equals(item.get("category_archived"))||((Number)item.get("version")).longValue()!=line.version)throw new Problem(409,"Menu changed or an item is unavailable. Reload the menu and review your cart.");
+      var price=(BigDecimal)item.get("price");var total=price.multiply(BigDecimal.valueOf(line.quantity));subtotal=subtotal.add(total);
+      lines.add(Map.of("itemId",line.itemId,"name",item.get("name"),"quantity",line.quantity,"unitPrice",money(price),"lineTotal",money(total),"version",line.version));
+    }
+    var tax=subtotal.multiply((BigDecimal)settings.get("tax_rate")).movePointLeft(2).setScale(2,RoundingMode.HALF_UP);
+    var service=subtotal.multiply((BigDecimal)settings.get("service_rate")).movePointLeft(2).setScale(2,RoundingMode.HALF_UP);
+    var total=subtotal.add(tax).add(service);
+    if(total.signum()<=0||total.compareTo(new BigDecimal("999999999999.99"))>0)throw new Problem(400,"Sale total must be positive and within the supported amount.");
+    return Map.of("lines",lines,"subtotal",money(subtotal),"tax",money(tax),"serviceCharge",money(service),"total",money(total),"taxRate",settings.get("tax_rate").toString(),"serviceRate",settings.get("service_rate").toString(),"currency","LKR");
+  }
+  public Object quote(HttpServletRequest req,String slug,String principal,UUID branch,QuoteInput in){var s=scope(req,slug,principal);branch(s.tenant.id,branch);return calculate(s.tenant.id,in);}
+  private String encode(Object value){try{return json.writeValueAsString(value);}catch(Exception e){throw new IllegalStateException(e);}}
+  private Object decode(String value){try{return json.readValue(value,Map.class);}catch(Exception e){throw new IllegalStateException(e);}}
+  private static String money(BigDecimal value){return value.setScale(2,RoundingMode.HALF_UP).toPlainString();}
+  public Object pay(HttpServletRequest req,String slug,String principal,UUID branch,UUID key,PaymentInput input){
+    var s=scope(req,slug,principal);branch(s.tenant.id,branch);
+    db.update("insert into pos_receipt_counter(tenant_id,branch_id) values (?,?) on conflict do nothing",s.tenant.id,branch);
+    var counter=one("select next_number from pos_receipt_counter where tenant_id=? and branch_id=? for update",s.tenant.id,branch);
+    String hash=secrets.hash(encode(input));
+    var existing=db.queryForList("select request_hash,receipt::text from pos_sale where tenant_id=? and branch_id=? and idempotency_key=?",s.tenant.id,branch,key);
+    if(!existing.isEmpty()){
+      if(!hash.equals(existing.get(0).get("request_hash")))throw new Problem(409,"This checkout key belongs to a different sale.");
+      return decode((String)existing.get(0).get("receipt"));
+    }
+    var quote=calculate(s.tenant.id,input.quote);var total=new BigDecimal((String)quote.get("total"));
+    if(total.compareTo(input.expectedTotal)!=0)throw new Problem(409,"Total changed. Review the new quote before paying.");
+    if(input.tendered.compareTo(total)<0)throw new Problem(400,"Tendered cash is less than the sale total.");
+    var change=input.tendered.subtract(total);UUID id=UUID.randomUUID();long number=((Number)counter.get("next_number")).longValue();
+    var details=one("select name,address from branch where tenant_id=? and id=?",s.tenant.id,branch);
+    var receipt=new LinkedHashMap<String,Object>(quote);
+    receipt.put("id",id);receipt.put("branchId",branch);receipt.put("receiptNumber",String.format("R-%06d",number));receipt.put("createdAt",Instant.now().toString());
+    receipt.put("restaurantName",s.tenant.restaurantName);receipt.put("restaurantAddress",s.tenant.address);receipt.put("phone",s.tenant.phone);receipt.put("logo",s.tenant.logoData==null?"":s.tenant.logoData);
+    receipt.put("branchName",details.get("name"));receipt.put("branchAddress",details.get("address"));receipt.put("cashier",s.owner.username);receipt.put("orderType","TAKEAWAY");receipt.put("paymentMethod","CASH");receipt.put("tendered",money(input.tendered));receipt.put("change",money(change));
+    db.update("insert into pos_sale(id,tenant_id,branch_id,receipt_number,idempotency_key,request_hash,cashier_id,subtotal,tax,service_charge,total,receipt) values (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",id,s.tenant.id,branch,number,key,hash,s.owner.id,new BigDecimal((String)quote.get("subtotal")),new BigDecimal((String)quote.get("tax")),new BigDecimal((String)quote.get("serviceCharge")),total,encode(receipt));
+    for(var line:(List<?>)quote.get("lines")){
+      var l=(Map<?,?>)line;db.update("insert into pos_sale_line(id,tenant_id,sale_id,item_id,name,quantity,unit_price,line_total) values (?,?,?,?,?,?,?,?)",UUID.randomUUID(),s.tenant.id,id,l.get("itemId"),l.get("name"),l.get("quantity"),new BigDecimal(l.get("unitPrice").toString()),new BigDecimal(l.get("lineTotal").toString()));
+    }
+    db.update("insert into pos_cash_payment(id,tenant_id,sale_id,amount,tendered,change) values (?,?,?,?,?,?)",UUID.randomUUID(),s.tenant.id,id,total,input.tendered,change);
+    db.update("update pos_receipt_counter set next_number=next_number+1 where tenant_id=? and branch_id=?",s.tenant.id,branch);
+    audit.record("POS Cash Sale Completed",s.tenant.id,id.toString());return receipt;
+  }
+  public Object history(HttpServletRequest req,String slug,String principal,UUID branch,int page){
+    var s=scope(req,slug,principal);branch(s.tenant.id,branch);if(page<0||page>100000)throw new Problem(400,"Invalid page.");
+    return Map.of("items",db.queryForList("select id,receipt_number as \"receiptNumber\",created_at as \"createdAt\",total::text as total from pos_sale where tenant_id=? and branch_id=? order by created_at desc,id desc limit 20 offset ?",s.tenant.id,branch,page*20),"page",page,"total",db.queryForObject("select count(*) from pos_sale where tenant_id=? and branch_id=?",Long.class,s.tenant.id,branch));
+  }
+  public Object receipt(HttpServletRequest req,String slug,String principal,UUID branch,UUID id,boolean key){
+    var s=scope(req,slug,principal);branch(s.tenant.id,branch);
+    var row=one("select receipt::text from pos_sale where tenant_id=? and branch_id=? and "+(key?"idempotency_key":"id")+"=?",s.tenant.id,branch,id);return decode((String)row.get("receipt"));
+  }
+}

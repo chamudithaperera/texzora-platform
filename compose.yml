@@ -20,8 +20,10 @@ services:
       context: services/platform
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/texzora
-      DATABASE_USER: texzora
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_USER: texzora_runtime
+      DATABASE_PASSWORD: ${DATABASE_RUNTIME_PASSWORD:-not-provisioned}
+      DATABASE_MIGRATION_USER: texzora
+      DATABASE_MIGRATION_PASSWORD: ${DATABASE_PASSWORD}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a base64-encoded 32-byte ENCRYPTION_KEY}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       POS_DOMAIN: ${POS_DOMAIN:-restaurantpos.texzora.cloud}

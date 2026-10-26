@@ -9,7 +9,14 @@ export const runtime = "nodejs";
 async function proxy(req: NextRequest, context: { params: Promise<{ slug: string; path: string[] }> }) {
   const { slug, path } = await context.params;
   const allowed = new Set(["GET context", "GET auth/csrf", "POST auth/login", "GET me", "POST auth/logout", "POST auth/activate"]);
-  if (!allowed.has(`${req.method} ${path.join("/")}`)) {
+  const route = path.join("/");
+  const uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+  const salesRoute = req.method === "GET" && ["menu", "settings"].includes(route)
+    || req.method === "POST" && /^menu\/(categories|items)$/.test(route)
+    || req.method === "PUT" && (route === "settings" || new RegExp(`^menu/(categories|items)/${uuid}$`).test(route))
+    || req.method === "POST" && new RegExp(`^branches/${uuid}/(quotes|sales)$`).test(route)
+    || req.method === "GET" && new RegExp(`^branches/${uuid}/sales(?:/${uuid}|/by-key/${uuid})?$`).test(route);
+  if (!allowed.has(`${req.method} ${route}`) && !salesRoute) {
     return Response.json({ message: "Endpoint not found." }, { status: 404 });
   }
   if (!restaurantSlug(slug)) return Response.json({ message: "Invalid restaurant slug." }, { status: 400 });
@@ -29,12 +36,13 @@ async function proxy(req: NextRequest, context: { params: Promise<{ slug: string
   const headers = new Headers({ Host: validatedHost });
   const cookie = req.cookies.get(sessionCookie(slug));
   if (cookie) headers.set("cookie", `TEXZORA_SESSION=${cookie.value}`);
-  for (const key of ["content-type", "x-csrf-token"]) {
+  for (const key of ["content-type", "x-csrf-token", "idempotency-key"]) {
     const value = req.headers.get(key);
     if (value) headers.set(key, value);
   }
   try {
     const url = new URL(`/api/v1/pos/${encodeURIComponent(slug)}/${path.map(encodeURIComponent).join("/")}`, process.env.API_INTERNAL_URL || "http://127.0.0.1:8080");
+    for (const key of ["page"]) { const value = req.nextUrl.searchParams.get(key); if (value !== null) url.searchParams.set(key, value); }
     if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid API protocol");
     const body = req.method === "GET" ? undefined : await req.text();
     if (body && Buffer.byteLength(body) > 16384) return Response.json({ message: "Request is too large." }, { status: 413 });
@@ -71,3 +79,4 @@ async function proxy(req: NextRequest, context: { params: Promise<{ slug: string
 }
 export const GET = proxy;
 export const POST = proxy;
+export const PUT = proxy;
