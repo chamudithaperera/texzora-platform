@@ -46,7 +46,8 @@ export function ClientWizard({ lead }: { lead?: Row }) {
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<{
     tenant: Row;
-    activationToken?: string;
+    activationUrl?: string;
+    expiresAt?: string;
     replayed?: boolean;
   } | null>(null);
   const [link, setLink] = useState("");
@@ -122,7 +123,8 @@ export function ClientWizard({ lead }: { lead?: Row }) {
     try {
       const r = await api<{
         tenant: Row;
-        activationToken?: string;
+        activationUrl?: string;
+        expiresAt?: string;
         replayed?: boolean;
       }>(
         lead ? `/admin/leads/${lead.id}/convert` : "/admin/clients",
@@ -131,8 +133,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
         { "Idempotency-Key": key },
       );
       setReceipt(r);
-      if (r.activationToken)
-        setLink(`${window.location.origin}/#activate=${r.activationToken}`);
+      if (r.activationUrl) setLink(r.activationUrl);
     } catch (e) {
       setError((e as Error).message);
     } finally {

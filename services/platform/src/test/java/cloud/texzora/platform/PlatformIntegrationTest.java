@@ -203,6 +203,8 @@ class PlatformIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tenant.provisioningStatus").value("PREPARED_FOR_PHASE_3"))
             .andExpect(jsonPath("$.activationToken").exists())
+            .andExpect(jsonPath("$.activationUrl").value(org.hamcrest.Matchers.startsWith("https://test-cafe.restaurantpos.texzora.cloud/activate#token=")))
+            .andExpect(jsonPath("$.expiresAt").exists())
             .andExpect(jsonPath("$.tenant.requestHash").doesNotExist())
             .andReturn();
     mvc.perform(
@@ -238,14 +240,14 @@ class PlatformIntegrationTest {
     assertFalse(
         db.queryForObject("SELECT token_hash FROM one_time_token", String.class).equals(raw));
     mvc.perform(
-            post("/api/auth/activate")
+            post("/api/v1/pos/auth/activate").header("Host", "test-cafe.restaurantpos.texzora.cloud")
                 .with(csrf())
                 .contentType("application/json")
                 .content(body(Map.of("token", raw, "password", "owner-new-password-only"))))
         .andExpect(status().isOk());
     assertTrue(encoder.matches("owner-new-password-only", owners.findAll().get(0).passwordHash));
     mvc.perform(
-            post("/api/auth/activate")
+            post("/api/v1/pos/auth/activate").header("Host", "test-cafe.restaurantpos.texzora.cloud")
                 .with(csrf())
                 .contentType("application/json")
                 .content(body(Map.of("token", raw, "password", "owner-new-password-only"))))
@@ -619,7 +621,7 @@ class PlatformIntegrationTest {
         .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(body(client("pizzapalace"))))
         .andExpect(status().isOk()).andReturn();
     var token = json.readTree(receipt.getResponse().getContentAsString()).get("activationToken").asText();
-    mvc.perform(post("/api/auth/activate").with(csrf()).contentType("application/json")
+    mvc.perform(post("/api/v1/pos/auth/activate").header("Host", "pizzapalace.restaurantpos.texzora.cloud").with(csrf()).contentType("application/json")
         .content(body(Map.of("token", token, "password", "owner-test-password-only")))).andExpect(status().isOk());
     mvc.perform(get("/api/v1/pos/context").header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.restaurantName").value("Integration Restaurant"))
@@ -649,9 +651,125 @@ class PlatformIntegrationTest {
     mvc.perform(get("/api/v1/pos/me").with(user(EMAIL).roles("SUPER_ADMIN")).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
     var tenant = tenants.findAll().stream().filter(t -> t.slug.equals("pizzapalace")).findFirst().orElseThrow();
+    db.update("update subscription set status='SUSPENDED' where tenant_id=?", tenant.id);
+    mvc.perform(get("/api/v1/pos/me").cookie(session).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
+        .andExpect(status().isForbidden());
+    db.update("update subscription set status='ACTIVE' where tenant_id=?", tenant.id);
     tenant.status = "SUSPENDED"; tenants.save(tenant);
     mvc.perform(get("/api/v1/pos/me").cookie(session).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
     mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+  }
+
+  com.fasterxml.jackson.databind.JsonNode provisionOwner(String slug) throws Exception {
+    var result = mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())
+        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(body(client(slug))))
+        .andExpect(status().isOk()).andReturn();
+    return json.readTree(result.getResponse().getContentAsString());
+  }
+
+  org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder activateOwner(String slug, String token, String password) throws Exception {
+    return post("/api/v1/pos/auth/activate").header("Host", slug+".restaurantpos.texzora.cloud").with(csrf())
+        .contentType("application/json").content(body(Map.of("token", token, "password", password)));
+  }
+
+  @Test
+  void activationIsTenantBoundOneUseAndNeverAuthenticates() throws Exception {
+    var pizza = provisionOwner("pizzapalace");
+    provisionOwner("cafegreen");
+    String token = pizza.get("activationToken").asText();
+    mvc.perform(activateOwner("cafegreen", token, "correct-owner-password" )).andExpect(status().isBadRequest());
+    assertEquals(2, owners.findAll().stream().filter(o -> "INVITED".equals(o.status) && o.passwordHash == null).count());
+    mvc.perform(post("/api/auth/activate").with(csrf()).contentType("application/json")
+        .content(body(Map.of("token", token, "password", "correct-owner-password")))).andExpect(status().isGone());
+    var result = mvc.perform(activateOwner("pizzapalace", token, "correct-owner-password")).andExpect(status().isOk()).andReturn();
+    var cookie = result.getResponse().getCookie("TEXZORA_SESSION");
+    var unauthenticated = get("/api/v1/pos/me").header("Host", "pizzapalace.restaurantpos.texzora.cloud");
+    if (cookie != null) unauthenticated.cookie(cookie);
+    mvc.perform(unauthenticated).andExpect(status().isUnauthorized());
+    mvc.perform(activateOwner("pizzapalace", token, "changed-owner-password")).andExpect(status().isBadRequest());
+    var owner = owners.findAll().stream().filter(o -> o.username.equals("pizzapalace")).findFirst().orElseThrow();
+    assertTrue(encoder.matches("correct-owner-password", owner.passwordHash));
+    mvc.perform(post("/api/admin/clients/"+pizza.get("tenant").get("id").asText()+"/invitation")
+        .with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().isConflict());
+    for (String identity : List.of("pizzapalace", "pizzapalace@example.test")) {
+      mvc.perform(post("/api/v1/pos/auth/login").with(csrf()).header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+          .contentType("application/json").content(body(Map.of("identity", identity, "password", "correct-owner-password"))))
+          .andExpect(status().isOk());
+    }
+  }
+
+  @Test
+  void expiredReplacedAndInvalidPasswordsCannotConsumeInvitation() throws Exception {
+    var pizza = provisionOwner("pizzapalace");
+    String token = pizza.get("activationToken").asText();
+    mvc.perform(activateOwner("pizzapalace", token, "short")).andExpect(status().isBadRequest());
+    mvc.perform(activateOwner("pizzapalace", token, "é".repeat(37))).andExpect(status().isBadRequest());
+    assertFalse(db.queryForObject("select used from one_time_token where token_hash=?", Boolean.class, secrets.hash(token)));
+    mvc.perform(post("/api/v1/pos/auth/activate").header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+        .contentType("application/json").content(body(Map.of("token",token,"password","correct-owner-password"))))
+        .andExpect(status().isForbidden());
+    var replacement = mvc.perform(post("/api/admin/clients/"+pizza.get("tenant").get("id").asText()+"/invitation")
+        .with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().isOk())
+        .andExpect(jsonPath("$.activationUrl").value(org.hamcrest.Matchers.startsWith("https://pizzapalace.restaurantpos.texzora.cloud/activate#token=")))
+        .andReturn();
+    String next = json.readTree(replacement.getResponse().getContentAsString()).get("activationToken").asText();
+    mvc.perform(activateOwner("pizzapalace", token, "correct-owner-password")).andExpect(status().isBadRequest());
+    db.update("update one_time_token set expires_at=now()-interval '1 minute' where token_hash=?", secrets.hash(next));
+    mvc.perform(activateOwner("pizzapalace", next, "correct-owner-password")).andExpect(status().isBadRequest());
+    assertNull(owners.findAll().get(0).passwordHash);
+  }
+
+  @Test
+  void concurrentActivationHasExactlyOneWinner() throws Exception {
+    String token = provisionOwner("pizzapalace").get("activationToken").asText();
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    var start = new java.util.concurrent.CountDownLatch(1);
+    try {
+      java.util.concurrent.Callable<Integer> activate = () -> {
+        start.await();
+        return mvc.perform(activateOwner("pizzapalace", token, "concurrent-owner-password")).andReturn().getResponse().getStatus();
+      };
+      var first = pool.submit(activate); var second = pool.submit(activate); start.countDown();
+      var statuses = new ArrayList<>(List.of(first.get(15, java.util.concurrent.TimeUnit.SECONDS), second.get(15, java.util.concurrent.TimeUnit.SECONDS)));
+      Collections.sort(statuses); assertEquals(List.of(200, 400), statuses);
+      assertEquals(1, db.queryForObject("select count(*) from audit_event where event_type='Owner Activated'", Integer.class));
+    } finally { pool.shutdownNow(); }
+  }
+
+  @Test
+  void legacyActivationMigrationBackfillsOnlyUnambiguousOwners() throws Exception {
+    // Exercise the actual migration in a private schema on the disposable test database.
+    String migration;
+    try (var stream = getClass().getResourceAsStream("/db/migration/V3__tenant_bound_owner_activation.sql")) {
+      migration = new String(java.util.Objects.requireNonNull(stream).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+    final String sql = migration;
+    db.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+      String schema = "activation_migration_" + UUID.randomUUID().toString().replace("-", "");
+      try (var statement = connection.createStatement()) {
+        statement.execute("create schema " + schema);
+        try {
+          statement.execute("set search_path to " + schema);
+          statement.execute("create table tenant(id uuid primary key); create table owner_membership(owner_id uuid,tenant_id uuid,role text); create table one_time_token(id uuid primary key,identity_id uuid,purpose text,used boolean default false)");
+          var a=UUID.randomUUID(); var b=UUID.randomUUID(); var single=UUID.randomUUID(); var ambiguous=UUID.randomUUID();
+          statement.execute("insert into tenant values ('"+a+"'),('"+b+"')");
+          statement.execute("insert into owner_membership values ('"+single+"','"+a+"','OWNER'),('"+ambiguous+"','"+a+"','OWNER'),('"+ambiguous+"','"+b+"','OWNER')");
+          var valid=UUID.randomUUID(); var invalid=UUID.randomUUID(); var reset=UUID.randomUUID();
+          statement.execute("insert into one_time_token(id,identity_id,purpose) values ('"+valid+"','"+single+"','OWNER_ACTIVATION'),('"+invalid+"','"+ambiguous+"','OWNER_ACTIVATION'),('"+reset+"','"+single+"','ADMIN_RESET')");
+          statement.execute(sql);
+          try (var rows=statement.executeQuery("select tenant_id,used from one_time_token where id='"+valid+"'")) {
+            assertTrue(rows.next()); assertEquals(a,rows.getObject(1)); assertFalse(rows.getBoolean(2));
+          }
+          try (var rows=statement.executeQuery("select tenant_id,used from one_time_token where id='"+invalid+"'")) {
+            assertTrue(rows.next()); assertNull(rows.getObject(1)); assertTrue(rows.getBoolean(2));
+          }
+          try (var rows=statement.executeQuery("select tenant_id,used from one_time_token where id='"+reset+"'")) {
+            assertTrue(rows.next()); assertNull(rows.getObject(1)); assertFalse(rows.getBoolean(2));
+          }
+        } finally { statement.execute("set search_path to public"); statement.execute("drop schema " + schema + " cascade"); }
+      }
+      return null;
+    });
   }
 }

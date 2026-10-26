@@ -1202,13 +1202,11 @@ export function ClientDetails({ id }: { id: string }) {
                 setBusy(true);
                 setMessage("");
                 try {
-                  const r = await api<{ activationToken: string }>(
+                  const r = await api<{ activationUrl: string; expiresAt: string }>(
                     "/admin/clients/" + id + "/invitation",
                     "POST",
                   );
-                  setLink(
-                    `${window.location.origin}/#activate=${r.activationToken}`,
-                  );
+                  setLink(r.activationUrl);
                 } catch (e) {
                   setMessage((e as Error).message);
                 } finally {

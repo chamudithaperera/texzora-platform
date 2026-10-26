@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 public class OneTimeToken extends BaseEntity {
   @JsonIgnore public String tokenHash;
   public java.util.UUID identityId;
+  public java.util.UUID tenantId;
   public String purpose;
   public java.time.Instant expiresAt;
   public boolean used;

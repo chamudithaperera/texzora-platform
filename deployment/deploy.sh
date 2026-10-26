@@ -25,7 +25,7 @@ if [[ -n $("${compose[@]}" ps --all -q db) ]]; then
 fi
 "${compose[@]}" up -d --wait --wait-timeout 360
 # HTTP checks exercise host port mappings and both frontend API rewrites.
-for url in http://127.0.0.1:3100/ http://127.0.0.1:3101/ http://127.0.0.1:3102/ http://127.0.0.1:3101/api/public/plans http://127.0.0.1:3102/api/health; do
+for url in http://127.0.0.1:3100/ http://127.0.0.1:3101/ http://127.0.0.1:3102/ http://127.0.0.1:3103/ http://127.0.0.1:3101/api/public/plans http://127.0.0.1:3102/api/health; do
   curl --fail --silent --show-error --max-time 30 "$url" >/dev/null
 done
 printf '%s\n' "$IMAGE_TAG" > releases/current

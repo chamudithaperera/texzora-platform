@@ -24,6 +24,9 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a base64-encoded 32-byte ENCRYPTION_KEY}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      POS_DOMAIN: ${POS_DOMAIN:-restaurantpos.texzora.cloud}
+      POS_PUBLIC_PROTOCOL: ${POS_PUBLIC_PROTOCOL:-https}
+      POS_PUBLIC_PORT: ${POS_PUBLIC_PORT:-}
       ADMIN_URL: ${ADMIN_URL:-https://admin.texzora.cloud}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
@@ -57,6 +60,19 @@ services:
         APP: admin
         API_INTERNAL_URL: http://api:8080
     ports: ["127.0.0.1:3002:3002"]
+    depends_on: [api]
+  pos:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: deployment/frontend.Dockerfile
+      args:
+        APP: restaurant-pos
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      POS_DOMAIN: ${POS_DOMAIN:-restaurantpos.texzora.cloud}
+      POS_PUBLIC_PROTOCOL: ${POS_PUBLIC_PROTOCOL:-https}
+    ports: ["127.0.0.1:3003:3003"]
     depends_on: [api]
 volumes:
   postgres_data:

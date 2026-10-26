@@ -162,6 +162,10 @@ function Login({ onLogin }: { onLogin: () => void }) {
     setMessage("");
     const f = new FormData(e.currentTarget);
     try {
+      if (link?.mode === "activate") {
+        setMessage("Restaurant activation has moved. Ask your administrator for a replacement invitation on your restaurant’s subdomain.");
+        return;
+      }
       if (link) {
         const r = await api<{ message?: string }>(
           `/auth/${link.mode}`,
@@ -230,7 +234,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
           <h2>
             {link
               ? link.mode === "activate"
-                ? "Activate your account."
+                ? "Restaurant activation has moved."
                 : "Choose a new password."
               : recovery
                 ? "Reset your password."
@@ -238,12 +242,14 @@ function Login({ onLogin }: { onLogin: () => void }) {
           </h2>
           <p>
             {link
-              ? "Set a password of at least 12 characters."
+              ? link.mode === "activate"
+                ? "Ask your administrator for a replacement invitation on your restaurant’s subdomain. Create your password there, then sign in to your restaurant."
+                : "Set a password of at least 12 characters."
               : recovery
                 ? "We’ll send recovery instructions to your registered email."
                 : "Use your email or username and password to continue."}
           </p>
-          <form onSubmit={submit} key={`${recovery}-${link?.mode}`}>
+          {link?.mode !== "activate" && <form onSubmit={submit} key={`${recovery}-${link?.mode}`}>
             {!link && (
               <FormField
                 label={recovery ? "Email address" : "Email or username"}
@@ -324,7 +330,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
                 <ArrowLeft size={13} /> Back to sign in
               </button>
             )}
-          </form>
+          </form>}
           <div className="login-security">
             <ShieldCheck size={13} />
             <span>

@@ -21,6 +21,7 @@ public class ClientController {
   private final OwnerIdentityRepository owners;
   private final ProvisioningService provisioning;
   private final AuditService audit;
+  private final OwnerInvitations invitations;
 
   public ClientController(
       TenantRepository tenants,
@@ -29,7 +30,8 @@ public class ClientController {
       OwnerMembershipRepository memberships,
       OwnerIdentityRepository owners,
       ProvisioningService provisioning,
-      AuditService audit) {
+      AuditService audit,
+      OwnerInvitations invitations) {
     this.tenants = tenants;
     this.subscriptions = subscriptions;
     this.events = events;
@@ -37,6 +39,7 @@ public class ClientController {
     this.owners = owners;
     this.provisioning = provisioning;
     this.audit = audit;
+    this.invitations = invitations;
   }
 
   @GetMapping("/admin/clients")
@@ -159,12 +162,12 @@ public class ClientController {
   @PostMapping("/admin/clients/{id}/invitation")
   @PreAuthorize("hasRole('SUPER_ADMIN')")
   @Transactional
-  Map<String, String> invite(@PathVariable UUID id) {
+  OwnerInvitations.Invitation invite(@PathVariable UUID id) {
     var member =
         memberships.findAll().stream()
             .filter(m -> m.tenantId.equals(id) && m.role.equals("OWNER"))
             .findFirst()
             .orElseThrow(() -> new Problem(404, "Owner not found."));
-    return Map.of("activationToken", provisioning.issueInvitation(member.ownerId));
+    return invitations.issue(id, member.ownerId);
   }
 }

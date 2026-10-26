@@ -166,18 +166,7 @@ public class AuthController {
   @PostMapping("/activate")
   @Transactional
   public Map<String, Object> activate(@Valid @RequestBody Reset input, HttpServletRequest req) {
-    rates.check("activate:" + requestClient.address(req), 10);
-    var t = takeToken(input.token, "OWNER_ACTIVATION");
-    var o = owners.findById(t.identityId).orElseThrow(() -> new Problem(400, "Invalid link."));
-    o.passwordHash = encoder.encode(input.password);
-    o.status = "ACTIVE";
-    owners.save(o);
-    audit.record("Owner Activated", null, "Phase 3 POS access remains unavailable");
-    return Map.of(
-        "ok",
-        true,
-        "message",
-        "Your account is activated. The restaurant POS application will be available in Phase 3.");
+    throw new Problem(410, "Restaurant activation has moved. Ask your administrator for a replacement restaurant-domain invitation.");
   }
 
   private OneTimeToken takeToken(String raw, String purpose) {

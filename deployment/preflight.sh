@@ -15,7 +15,7 @@ echo 'Current containers and host capacity:'
 docker ps --format 'table {{.Names}}\t{{.Ports}}\t{{.Status}}'
 free -h
 df -h .
-# Texzora's configured caps total about 2.4 GiB; reserve host headroom too.
+# Texzora's configured caps total about 2.8 GiB; reserve host headroom too.
 # After first deployment, allow for memory already allocated to Texzora.
 if ! docker ps --filter label=com.docker.compose.project=texzora-prod --format '{{.ID}}' | grep -q .; then
   available_kb=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
@@ -23,7 +23,7 @@ if ! docker ps --filter label=com.docker.compose.project=texzora-prod --format '
 fi
 available_kb=$(df -Pk . | awk 'NR==2 {print $4}')
 (( available_kb >= 8388608 )) || { echo 'Need at least 8 GiB free disk before pulling release images.' >&2; exit 1; }
-for port in 3100 3101 3102; do
+for port in 3100 3101 3102 3103; do
   owners=$(docker ps --filter "publish=$port" --format '{{.Label "com.docker.compose.project"}}')
   if [[ -n $owners && $owners != texzora-prod ]]; then
     echo "Port $port is owned by another Docker project." >&2; exit 1

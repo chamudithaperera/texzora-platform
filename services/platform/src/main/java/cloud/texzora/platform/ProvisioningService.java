@@ -40,7 +40,7 @@ public class ProvisioningService {
   final OwnerMembershipRepository memberships;
   final BranchRepository branches;
   final HostnameReservationRepository hostnames;
-  final OneTimeTokenRepository tokens;
+  final OwnerInvitations invitations;
   final AuditService audit;
   final Secrets secrets;
 
@@ -52,7 +52,7 @@ public class ProvisioningService {
       OwnerMembershipRepository m,
       BranchRepository b,
       HostnameReservationRepository h,
-      OneTimeTokenRepository token,
+      OwnerInvitations invitations,
       AuditService a,
       Secrets sec) {
     tenants = t;
@@ -62,7 +62,7 @@ public class ProvisioningService {
     memberships = m;
     branches = b;
     hostnames = h;
-    tokens = token;
+    this.invitations = invitations;
     audit = a;
     secrets = sec;
   }
@@ -169,7 +169,7 @@ public class ProvisioningService {
     branches.save(branch);
     var hostname = new HostnameReservation();
     hostname.tenantId = t.id;
-    hostname.hostname = slug + ".restaurantpos.texzora.cloud";
+    hostname.hostname = invitations.hostname(slug);
     hostnames.save(hostname);
     var sub = new Subscription();
     sub.tenantId = t.id;
@@ -182,29 +182,11 @@ public class ProvisioningService {
     sub.status = c.trialDays > 0 ? "TRIAL" : "ACTIVE";
     sub.agreedPrice = c.billingCycle.equals("ANNUAL") ? plan.annualPrice : plan.monthlyPrice;
     subscriptions.save(sub);
-    String raw = issueInvitation(owner.id);
+    var invitation = invitations.issue(t.id, owner.id);
     audit.record("Client Created", t.id, "Prepared for Phase 3; no POS deployment");
     audit.record("Plan Assigned", t.id, plan.id.toString());
-    return Map.of("tenant", t, "activationToken", raw, "replayed", false);
+    return Map.of("tenant", t, "activationToken", invitation.activationToken(),
+        "activationUrl", invitation.activationUrl(), "expiresAt", invitation.expiresAt(), "replayed", false);
   }
 
-  public String issueInvitation(UUID ownerId) {
-    tokens.findAll().stream()
-        .filter(
-            t -> t.identityId.equals(ownerId) && t.purpose.equals("OWNER_ACTIVATION") && !t.used)
-        .forEach(
-            t -> {
-              t.used = true;
-              tokens.save(t);
-            });
-    var token = new OneTimeToken();
-    String raw = secrets.token();
-    token.tokenHash = secrets.hash(raw);
-    token.identityId = ownerId;
-    token.purpose = "OWNER_ACTIVATION";
-    token.expiresAt = Instant.now().plusSeconds(86400);
-    tokens.save(token);
-    audit.record("Owner Invitation Created", null, "Expires in 24 hours; token omitted");
-    return raw;
-  }
 }

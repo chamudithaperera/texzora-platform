@@ -1,3 +1,5 @@
+> Phase 3 activation update: owner invitations now open the restaurant subdomain at `/activate#token=...`. Password creation happens there and returns to that restaurant’s login page. The admin-domain activation endpoint is retired (410). See [RESTAURANT-POS.md](RESTAURANT-POS.md) for migration, compatibility, routing and verification details. Older Phase 2 descriptions below describe the original release.
+
 # Restaurant POS marketing and Texzora administration
 
 Implementation handoff — 26 October 2026. Nothing has been deployed and no DNS records have been changed.

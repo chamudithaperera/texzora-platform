@@ -35,6 +35,8 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
       COOKIE_SECURE: "true"
+      POS_DOMAIN: restaurantpos.texzora.cloud
+      POS_PUBLIC_PROTOCOL: https
       ADMIN_URL: https://admin.texzora.cloud
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
@@ -104,6 +106,25 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+  pos:
+    <<: *app
+    networks: [default, edge]
+    image: ghcr.io/${GHCR_OWNER}/texzora-pos:${IMAGE_TAG}
+    mem_limit: 384m
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      POS_DOMAIN: restaurantpos.texzora.cloud
+      POS_PUBLIC_PROTOCOL: https
+    ports: ["127.0.0.1:3103:3003"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3003/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
   proxy:
     <<: *app
     profiles: [https]
@@ -115,6 +136,7 @@ services:
       - "443:443"
     volumes:
       - ./deployment/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${POS_TLS_DIR:-./deployment/certs}:/etc/caddy/pos-tls:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -123,6 +145,8 @@ services:
       restaurant:
         condition: service_healthy
       admin:
+        condition: service_healthy
+      pos:
         condition: service_healthy
 volumes:
   postgres_data:

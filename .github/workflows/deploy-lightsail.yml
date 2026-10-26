@@ -76,6 +76,10 @@ jobs:
             context: .
             dockerfile: deployment/frontend.Dockerfile
             app: admin
+          - image: pos
+            context: .
+            dockerfile: deployment/frontend.Dockerfile
+            app: restaurant-pos
           - image: api
             context: services/platform
             dockerfile: services/platform/Dockerfile
