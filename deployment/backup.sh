@@ -9,7 +9,7 @@ backup="backups/texzora-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
 export IMAGE_TAG=${IMAGE_TAG:-backup}
 compose=(docker compose --env-file .env -p texzora-prod -f compose.prod.yml)
 trap 'rm -f "$backup.partial"' EXIT
-"${compose[@]}" exec -T db pg_dump -U texzora -d texzora -Fc > "$backup.partial"
+"${compose[@]}" exec -T db pg_dump -U texzora -d texzora -Fc </dev/null > "$backup.partial"
 [[ -s $backup.partial ]]
 # Validate the archive catalogue; a full restore test remains an operator task.
 "${compose[@]}" exec -T db pg_restore --list < "$backup.partial" >/dev/null

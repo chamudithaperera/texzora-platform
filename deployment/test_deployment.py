@@ -29,11 +29,12 @@ if 'compose' in args:
     if 'pg_dump' in args:
         if mode == 'backup-failure':
             sys.exit(1)
+        sys.stdin.read()  # Docker exec can consume its caller's stdin unless explicitly closed.
         print('simulated-database-archive')
 '''
 
 class DeploymentBoundaries(unittest.TestCase):
-    def run_scenario(self, mode):
+    def run_scenario(self, mode, via_stdin=False):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
             app = home / 'texzora'
@@ -63,8 +64,12 @@ class DeploymentBoundaries(unittest.TestCase):
             log = home / 'commands.jsonl'
             env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ['PATH'],
                        COMMAND_LOG=str(log), SCENARIO=mode)
-            result = subprocess.run(['bash', str(app / 'deployment/deploy.sh'), SHA],
-                                    env=env, capture_output=True, text=True)
+            command = ['bash', str(app / 'deployment/deploy.sh'), SHA]
+            extra = {}
+            if via_stdin:
+                command = ['bash', '-s']
+                extra['input'] = f"bash '{app / 'deployment/deploy.sh'}' '{SHA}'\n" + "printf 'AFTER_DEPLOY\\n'\n"
+            result = subprocess.run(command, env=env, capture_output=True, text=True, **extra)
             self.assertTrue(log.exists(), result.stderr + result.stdout)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             # Every Compose operation (other than version) must explicitly select Texzora.
@@ -105,6 +110,12 @@ class DeploymentBoundaries(unittest.TestCase):
         self.assertFalse(any('up' in call for call in calls))
         self.assertIsNone(release)
         self.assertEqual((dumps, partials), (0, 0))
+
+    def test_database_dump_does_not_consume_remote_shell_commands(self):
+        result, _, release, _, _ = self.run_scenario('success', via_stdin=True)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn('AFTER_DEPLOY', result.stdout)
+        self.assertEqual(release, SHA)
 
     def test_success_backs_up_before_up_and_records_release(self):
         result, calls, release, dumps, partials = self.run_scenario('success')
