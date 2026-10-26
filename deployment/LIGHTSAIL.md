@@ -103,7 +103,7 @@ Do not expose DB ports to GitHub runners. SSH must be reachable by the selected 
 
 Publish these deployment files to the default branch first. The production workflow is **manual only**: pushing code does not restart either project. Open Actions → **Deploy Texzora to Lightsail** → Run workflow → select the intended branch. Leave **Build images** and **Deploy** checked for a normal release. For preparation while awaiting a server snapshot, uncheck Deploy to build images only. You may later deploy the same commit with Build images unchecked after confirming all four images were published successfully.
 
-It verifies frontend lint/types/tests and backend tests against an isolated CI database, builds multi-architecture images on GitHub, publishes immutable commit-SHA tags, uploads only Texzora's Compose/scripts, then deploys `texzora-prod`. All image builds must succeed before deployment begins. The shared Lightsail server does not run npm or Maven builds.
+It verifies frontend lint/types/tests and backend tests against an isolated CI database, builds linux/amd64 images for the inspected x86_64 host on GitHub, publishes immutable commit-SHA tags, uploads only Texzora's Compose/scripts, then deploys `texzora-prod`. All image builds must succeed before deployment begins. The shared Lightsail server does not run npm or Maven builds.
 
 The deployment script checks ports/capacity, pulls images before updating services, makes a Texzora DB dump on subsequent deployments, waits for health checks and tests each local website plus API rewrites. It never starts or restarts MThreads. No live MThreads smoke test is hardcoded because its actual URLs and credentials must be confirmed.
 
