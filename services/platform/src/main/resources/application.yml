@@ -41,3 +41,4 @@ texzora:
   mail-from: ${MAIL_FROM:}
   bootstrap-email: ${BOOTSTRAP_ADMIN_EMAIL:}
   bootstrap-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  pos-domain: ${POS_DOMAIN:restaurantpos.texzora.cloud}

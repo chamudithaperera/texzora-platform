@@ -1,6 +1,6 @@
 # TexZora Platform
 
-The TexZora Cloud corporate website, built with Next.js App Router, TypeScript, Tailwind CSS 4, Geist and Lucide. This repository is an npm workspace; implemented applications include `apps/website`, `apps/restaurant-website`, `apps/admin`, and the Spring Boot API in `services/platform`. The tenant POS application is still future work.
+The TexZora Cloud corporate website, built with Next.js App Router, TypeScript, Tailwind CSS 4, Geist and Lucide. This repository is an npm workspace; implemented applications include `apps/website`, `apps/restaurant-website`, `apps/admin`, and the Spring Boot API in `services/platform`. The tenant POS foundation lives in `apps/restaurant-pos`; operational POS modules remain pending. See [docs/RESTAURANT-POS.md](docs/RESTAURANT-POS.md) for verified scope and the milestone tracker.
 
 ## Local development
 

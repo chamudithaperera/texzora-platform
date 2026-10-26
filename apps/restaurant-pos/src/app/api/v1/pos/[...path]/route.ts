@@ -3,13 +3,18 @@ import type { NextRequest } from "next/server";
 // Only this API namespace is exposed. Never forward caller-provided forwarding headers.
 async function proxy(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
+  const allowed = new Set(["GET context", "GET auth/csrf", "POST auth/login", "GET me", "POST auth/logout"]);
+  if (!allowed.has(`${req.method} ${path.join("/")}`)) {
+    return Response.json({ message: "Endpoint not found." }, { status: 404 });
+  }
   const host = req.headers.get("host") || "";
   const domain = process.env.POS_DOMAIN || "restaurantpos.texzora.cloud";
   const escaped = domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (!new RegExp(`^[a-z][a-z0-9-]{2,39}\\.${escaped}(:[0-9]+)?$`, "i").test(host)) {
     return Response.json({ message: "Use a registered restaurant hostname." }, { status: 400 });
   }
-  if (req.method !== "GET" && req.headers.get("origin") !== new URL(req.url).protocol + "//" + host) {
+  const protocol = process.env.POS_PUBLIC_PROTOCOL || (process.env.NODE_ENV === "production" ? "https" : "http");
+  if (req.method !== "GET" && req.headers.get("origin") !== `${protocol}://${host}`) {
     return Response.json({ message: "Invalid request origin." }, { status: 403 });
   }
   const headers = new Headers({ Host: host.replace(/:[0-9]+$/, "") });
