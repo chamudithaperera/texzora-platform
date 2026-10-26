@@ -31,10 +31,13 @@ if [[ -n $("${compose[@]}" --profile https ps -q proxy) ]]; then
   "${compose[@]}" --profile https up -d --no-deps proxy
   "${compose[@]}" --profile https exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 fi
-# HTTP checks exercise host port mappings and both frontend API rewrites.
+# HTTP checks exercise host mappings and frontend API routing.
 for url in http://127.0.0.1:3100/ http://127.0.0.1:3101/ http://127.0.0.1:3102/ http://127.0.0.1:3103/ http://127.0.0.1:3101/api/public/plans http://127.0.0.1:3102/api/health; do
   curl --fail --silent --show-error --max-time 30 "$url" >/dev/null
 done
+# Unknown tenant proves that the gateway reaches the tenant-aware POS API.
+status=$(curl --silent --show-error --max-time 30 -o /dev/null -w '%{http_code}' -H 'Host: restaurantpos.texzora.cloud' http://127.0.0.1:3101/unknown-restaurant/api/v1/pos/context)
+[[ "$status" == 404 ]] || { echo "POS gateway smoke check failed: $status" >&2; exit 1; }
 printf '%s\n' "$IMAGE_TAG" > releases/current
 # Persist only the release tag; do not rewrite application secrets.
 python3 - "$IMAGE_TAG" <<'PYCODE'

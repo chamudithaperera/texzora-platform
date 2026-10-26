@@ -1,11 +1,3 @@
-# Operator-supplied wildcard certificate; stock Caddy has no DNS provider module.
-*.restaurantpos.texzora.cloud {
-    tls /etc/caddy/pos-tls/fullchain.pem /etc/caddy/pos-tls/privkey.pem
-    encode zstd gzip
-    reverse_proxy pos:3003 {
-        header_up Host {host}
-        header_up -X-Forwarded-Host
-        header_up X-Texzora-Client-IP {remote_host}
-        header_up X-Real-IP {remote_host}
-    }
-}
+# Restaurant POS is served at https://restaurantpos.texzora.cloud/<slug>.
+# The production Caddyfile routes this hostname to the marketing gateway.
+# No wildcard DNS or per-restaurant certificates are required.

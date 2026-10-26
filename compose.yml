@@ -49,6 +49,8 @@ services:
       args:
         APP: restaurant-website
         API_INTERNAL_URL: http://api:8080
+    environment:
+      POS_INTERNAL_URL: http://pos:3003
     ports: ["127.0.0.1:3001:3001"]
     depends_on: [api]
   admin:

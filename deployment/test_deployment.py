@@ -58,7 +58,7 @@ class DeploymentBoundaries(unittest.TestCase):
                 'free': '#!/bin/sh\nexit 0\n',
                 'df': '#!/bin/sh\necho "Filesystem Blocks Used Available"\necho "test 20000000 0 16000000"\n',
                 'ss': '#!/bin/sh\nexit 0\n',
-                'curl': '#!/bin/sh\nexit 0\n',
+                'curl': '#!/bin/sh\ncase "$*" in *unknown-restaurant*) printf 404 ;; esac\nexit 0\n',
                 'awk': '#!/bin/sh\ncase "$*" in *MemAvailable*) echo 1000 ;; *) cat >/dev/null; echo 16000000 ;; esac\n',
             }
             for name, content in mocks.items():

@@ -8,7 +8,7 @@ export function Header() {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <TexzoraLogo />
+        <TexzoraLogo src="/_marketing/brand/texzora-cloud-wordmark.png" />
         <button
           className="menu-toggle"
           aria-label={open ? "Close navigation" : "Open navigation"}

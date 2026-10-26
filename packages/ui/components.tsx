@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { ArrowUpRight, Inbox } from "lucide-react";
-export function TexzoraLogo() {
+export function TexzoraLogo({ src = "/brand/texzora-cloud-wordmark.png" }: { src?: string }) {
   return (
     <a
       className="brand"
@@ -9,7 +9,7 @@ export function TexzoraLogo() {
     >
       <span>
         <Image
-          src="/brand/texzora-cloud-wordmark.png"
+          src={src}
           alt="Texzora.CLOUD"
           width={2172}
           height={724}

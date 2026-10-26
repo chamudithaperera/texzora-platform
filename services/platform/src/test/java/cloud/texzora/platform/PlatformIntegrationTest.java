@@ -203,7 +203,7 @@ class PlatformIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tenant.provisioningStatus").value("PREPARED_FOR_PHASE_3"))
             .andExpect(jsonPath("$.activationToken").exists())
-            .andExpect(jsonPath("$.activationUrl").value(org.hamcrest.Matchers.startsWith("https://test-cafe.restaurantpos.texzora.cloud/activate#token=")))
+            .andExpect(jsonPath("$.activationUrl").value(org.hamcrest.Matchers.startsWith("https://restaurantpos.texzora.cloud/test-cafe/activate#token=")))
             .andExpect(jsonPath("$.expiresAt").exists())
             .andExpect(jsonPath("$.tenant.requestHash").doesNotExist())
             .andReturn();
@@ -231,7 +231,6 @@ class PlatformIntegrationTest {
             "owner_identity",
             "owner_membership",
             "branch",
-            "hostname_reservation",
             "subscription",
             "one_time_token"))
       assertEquals(1, db.queryForObject("SELECT count(*) FROM " + table, Integer.class));
@@ -240,14 +239,14 @@ class PlatformIntegrationTest {
     assertFalse(
         db.queryForObject("SELECT token_hash FROM one_time_token", String.class).equals(raw));
     mvc.perform(
-            post("/api/v1/pos/auth/activate").header("Host", "test-cafe.restaurantpos.texzora.cloud")
+            post("/api/v1/pos/test-cafe/auth/activate").header("Host", "restaurantpos.texzora.cloud")
                 .with(csrf())
                 .contentType("application/json")
                 .content(body(Map.of("token", raw, "password", "owner-new-password-only"))))
         .andExpect(status().isOk());
     assertTrue(encoder.matches("owner-new-password-only", owners.findAll().get(0).passwordHash));
     mvc.perform(
-            post("/api/v1/pos/auth/activate").header("Host", "test-cafe.restaurantpos.texzora.cloud")
+            post("/api/v1/pos/test-cafe/auth/activate").header("Host", "restaurantpos.texzora.cloud")
                 .with(csrf())
                 .contentType("application/json")
                 .content(body(Map.of("token", raw, "password", "owner-new-password-only"))))
@@ -621,42 +620,42 @@ class PlatformIntegrationTest {
         .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(body(client("pizzapalace"))))
         .andExpect(status().isOk()).andReturn();
     var token = json.readTree(receipt.getResponse().getContentAsString()).get("activationToken").asText();
-    mvc.perform(post("/api/v1/pos/auth/activate").header("Host", "pizzapalace.restaurantpos.texzora.cloud").with(csrf()).contentType("application/json")
+    mvc.perform(post("/api/v1/pos/pizzapalace/auth/activate").header("Host", "restaurantpos.texzora.cloud").with(csrf()).contentType("application/json")
         .content(body(Map.of("token", token, "password", "owner-test-password-only")))).andExpect(status().isOk());
-    mvc.perform(get("/api/v1/pos/context").header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/pizzapalace/context").header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.restaurantName").value("Integration Restaurant"))
         .andExpect(jsonPath("$.ownerEmail").doesNotExist());
-    mvc.perform(get("/api/v1/pos/context").header("Host", "restaurantpos.texzora.cloud")).andExpect(status().isBadRequest());
-    mvc.perform(get("/api/v1/pos/context").header("Host", "evil.test").header("X-Forwarded-Host", "pizzapalace.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/context").header("Host", "restaurantpos.texzora.cloud")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/pos/pizzapalace/context").header("Host", "evil.test").header("X-Forwarded-Host", "pizzapalace.restaurantpos.texzora.cloud"))
         .andExpect(status().isBadRequest());
-    mvc.perform(get("/api/v1/pos/context").header("Host", "unknown.restaurantpos.texzora.cloud")).andExpect(status().isNotFound());
-    mvc.perform(post("/api/v1/pos/auth/login").header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+    mvc.perform(get("/api/v1/pos/unknown/context").header("Host", "restaurantpos.texzora.cloud")).andExpect(status().isNotFound());
+    mvc.perform(post("/api/v1/pos/pizzapalace/auth/login").header("Host", "restaurantpos.texzora.cloud")
         .contentType("application/json").content(body(Map.of("identity", "pizzapalace", "password", "owner-test-password-only"))))
         .andExpect(status().isForbidden());
-    mvc.perform(post("/api/v1/pos/auth/login").with(csrf()).header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+    mvc.perform(post("/api/v1/pos/pizzapalace/auth/login").with(csrf()).header("Host", "restaurantpos.texzora.cloud")
         .contentType("application/json").content(body(Map.of("identity", "pizzapalace", "password", "wrong"))))
         .andExpect(status().isUnauthorized());
-    var login = mvc.perform(post("/api/v1/pos/auth/login").with(csrf()).header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+    var login = mvc.perform(post("/api/v1/pos/pizzapalace/auth/login").with(csrf()).header("Host", "restaurantpos.texzora.cloud")
         .contentType("application/json").content(body(Map.of("identity", "pizzapalace", "password", "owner-test-password-only"))))
         .andExpect(status().isOk()).andReturn();
     var session = login.getResponse().getCookie("TEXZORA_SESSION");
     assertNotNull(session);
-    mvc.perform(get("/api/v1/pos/me").cookie(session).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/pizzapalace/me").cookie(session).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.branches.length()").value(1));
     mvc.perform(post("/api/admin/clients").with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())
         .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(body(client("cafegreen"))))
         .andExpect(status().isOk());
-    mvc.perform(get("/api/v1/pos/me").cookie(session).header("Host", "cafegreen.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/cafegreen/me").cookie(session).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
-    mvc.perform(get("/api/v1/pos/me").with(user(EMAIL).roles("SUPER_ADMIN")).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/pizzapalace/me").with(user(EMAIL).roles("SUPER_ADMIN")).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
     var tenant = tenants.findAll().stream().filter(t -> t.slug.equals("pizzapalace")).findFirst().orElseThrow();
     db.update("update subscription set status='SUSPENDED' where tenant_id=?", tenant.id);
-    mvc.perform(get("/api/v1/pos/me").cookie(session).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/pizzapalace/me").cookie(session).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
     db.update("update subscription set status='ACTIVE' where tenant_id=?", tenant.id);
     tenant.status = "SUSPENDED"; tenants.save(tenant);
-    mvc.perform(get("/api/v1/pos/me").cookie(session).header("Host", "pizzapalace.restaurantpos.texzora.cloud"))
+    mvc.perform(get("/api/v1/pos/pizzapalace/me").cookie(session).header("Host", "restaurantpos.texzora.cloud"))
         .andExpect(status().isForbidden());
     mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
   }
@@ -669,7 +668,7 @@ class PlatformIntegrationTest {
   }
 
   org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder activateOwner(String slug, String token, String password) throws Exception {
-    return post("/api/v1/pos/auth/activate").header("Host", slug+".restaurantpos.texzora.cloud").with(csrf())
+    return post("/api/v1/pos/"+slug+"/auth/activate").header("Host", "restaurantpos.texzora.cloud").with(csrf())
         .contentType("application/json").content(body(Map.of("token", token, "password", password)));
   }
 
@@ -684,7 +683,7 @@ class PlatformIntegrationTest {
         .content(body(Map.of("token", token, "password", "correct-owner-password")))).andExpect(status().isGone());
     var result = mvc.perform(activateOwner("pizzapalace", token, "correct-owner-password")).andExpect(status().isOk()).andReturn();
     var cookie = result.getResponse().getCookie("TEXZORA_SESSION");
-    var unauthenticated = get("/api/v1/pos/me").header("Host", "pizzapalace.restaurantpos.texzora.cloud");
+    var unauthenticated = get("/api/v1/pos/pizzapalace/me").header("Host", "restaurantpos.texzora.cloud");
     if (cookie != null) unauthenticated.cookie(cookie);
     mvc.perform(unauthenticated).andExpect(status().isUnauthorized());
     mvc.perform(activateOwner("pizzapalace", token, "changed-owner-password")).andExpect(status().isBadRequest());
@@ -693,7 +692,7 @@ class PlatformIntegrationTest {
     mvc.perform(post("/api/admin/clients/"+pizza.get("tenant").get("id").asText()+"/invitation")
         .with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().isConflict());
     for (String identity : List.of("pizzapalace", "pizzapalace@example.test")) {
-      mvc.perform(post("/api/v1/pos/auth/login").with(csrf()).header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+      mvc.perform(post("/api/v1/pos/pizzapalace/auth/login").with(csrf()).header("Host", "restaurantpos.texzora.cloud")
           .contentType("application/json").content(body(Map.of("identity", identity, "password", "correct-owner-password"))))
           .andExpect(status().isOk());
     }
@@ -706,12 +705,12 @@ class PlatformIntegrationTest {
     mvc.perform(activateOwner("pizzapalace", token, "short")).andExpect(status().isBadRequest());
     mvc.perform(activateOwner("pizzapalace", token, "é".repeat(37))).andExpect(status().isBadRequest());
     assertFalse(db.queryForObject("select used from one_time_token where token_hash=?", Boolean.class, secrets.hash(token)));
-    mvc.perform(post("/api/v1/pos/auth/activate").header("Host", "pizzapalace.restaurantpos.texzora.cloud")
+    mvc.perform(post("/api/v1/pos/pizzapalace/auth/activate").header("Host", "restaurantpos.texzora.cloud")
         .contentType("application/json").content(body(Map.of("token",token,"password","correct-owner-password"))))
         .andExpect(status().isForbidden());
     var replacement = mvc.perform(post("/api/admin/clients/"+pizza.get("tenant").get("id").asText()+"/invitation")
         .with(user(EMAIL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().isOk())
-        .andExpect(jsonPath("$.activationUrl").value(org.hamcrest.Matchers.startsWith("https://pizzapalace.restaurantpos.texzora.cloud/activate#token=")))
+        .andExpect(jsonPath("$.activationUrl").value(org.hamcrest.Matchers.startsWith("https://restaurantpos.texzora.cloud/pizzapalace/activate#token=")))
         .andReturn();
     String next = json.readTree(replacement.getResponse().getContentAsString()).get("activationToken").asText();
     mvc.perform(activateOwner("pizzapalace", token, "correct-owner-password")).andExpect(status().isBadRequest());
@@ -833,18 +832,15 @@ class PlatformIntegrationTest {
   }
 
   @Test
-  void tlsPermissionRequiresExactReservedProvisionedRestaurant() throws Exception {
+  void pathTenantResolutionRejectsHostAndHeaderSpoofing() throws Exception {
     provisionOwner("testrest");
-    mvc.perform(get("/api/public/pos/tls-authorization").param("domain","testrest.restaurantpos.texzora.cloud"))
-        .andExpect(status().isOk());
-    for (String host : List.of("restaurantpos.texzora.cloud", "unknown.restaurantpos.texzora.cloud", "testrest.restaurantpos.texzora.cloud.evil.test", "deep.testrest.restaurantpos.texzora.cloud", "*.restaurantpos.texzora.cloud", "127.0.0.1", "")) {
-      mvc.perform(get("/api/public/pos/tls-authorization").param("domain",host)).andExpect(status().isForbidden());
-    }
-    var tenant=tenants.findAll().get(0);tenant.status="SUSPENDED";tenant=tenants.save(tenant);
-    mvc.perform(get("/api/public/pos/tls-authorization").param("domain","testrest.restaurantpos.texzora.cloud"))
-        .andExpect(status().isOk());
-    tenant.status="ARCHIVED";tenants.save(tenant);
-    mvc.perform(get("/api/public/pos/tls-authorization").param("domain","testrest.restaurantpos.texzora.cloud"))
-        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/v1/pos/testrest/context").header("Host", "restaurantpos.texzora.cloud")).andExpect(status().isOk());
+    for (String host : List.of("evil.test", "testrest.restaurantpos.texzora.cloud"))
+      mvc.perform(get("/api/v1/pos/testrest/context").header("Host", host)).andExpect(status().isBadRequest());
+    for (String header : List.of("X-Tenant-ID", "X-Tenant-Slug", "X-Restaurant-Slug", "X-Forwarded-Host"))
+      mvc.perform(get("/api/v1/pos/testrest/context").header("Host", "restaurantpos.texzora.cloud").header(header, "other-tenant")).andExpect(status().isBadRequest());
+    mvc.perform(get("/api/v1/pos/unknown/context").header("Host", "restaurantpos.texzora.cloud")).andExpect(status().isNotFound());
+    mvc.perform(get("/api/public/pos/tls-authorization").param("domain", "testrest.restaurantpos.texzora.cloud")).andExpect(status().isNotFound());
+    assertEquals(0, db.queryForObject("select count(*) from hostname_reservation", Integer.class));
   }
 }

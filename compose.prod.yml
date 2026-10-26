@@ -81,6 +81,8 @@ services:
     networks: [default, edge]
     image: ghcr.io/${GHCR_OWNER}/texzora-restaurant:${IMAGE_TAG}
     mem_limit: 384m
+    environment:
+      POS_INTERNAL_URL: http://pos:3003
     ports: ["127.0.0.1:3101:3001"]
     depends_on:
       api:
@@ -130,13 +132,12 @@ services:
     profiles: [https]
     image: caddy:2-alpine
     mem_limit: 128m
-    networks: [default, edge]
+    networks: [edge]
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./deployment/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${POS_TLS_DIR:-./deployment/certs}:/etc/caddy/pos-tls:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

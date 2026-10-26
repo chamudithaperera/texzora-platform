@@ -9,7 +9,7 @@ import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-/** Resolve only an exact reserved hostname; forwarded headers never establish tenant identity. */
+/** Resolve the path slug against the tenant registry; headers never select a tenant. */
 @Service
 public class PosAccess {
   private final EntityManager em;
@@ -19,12 +19,17 @@ public class PosAccess {
     this.domain = domain;
   }
 
-  public Tenant tenant(HttpServletRequest request) {
+  public Tenant tenant(HttpServletRequest request, String slug) {
     String host = request.getHeader("Host");
-    if (host == null || !host.toLowerCase(Locale.ROOT).matches("[a-z][a-z0-9-]{2,39}\\." + java.util.regex.Pattern.quote(domain)))
-      throw new Problem(400, "Use a registered restaurant hostname.");
-    var matches = em.createQuery("select t from Tenant t, HostnameReservation h where h.tenantId=t.id and h.hostname=:host", Tenant.class)
-        .setParameter("host", host.toLowerCase(Locale.ROOT)).getResultList();
+    if (host == null || !host.equalsIgnoreCase(domain))
+      throw new Problem(400, "Use the restaurant POS product hostname.");
+    for (String header : List.of("X-Tenant-ID", "X-Tenant-Slug", "X-Restaurant-Slug", "X-Forwarded-Host")) {
+      if (request.getHeader(header) != null) throw new Problem(400, "Conflicting routing headers.");
+    }
+    if (slug == null || !slug.equals(ProvisioningService.normalizeSlug(slug)))
+      throw new Problem(400, "Invalid restaurant slug.");
+    var matches = em.createQuery("select t from Tenant t where t.slug=:slug", Tenant.class)
+        .setParameter("slug", slug).getResultList();
     if (matches.size() != 1) throw new Problem(404, "Restaurant not found.");
     var tenant = matches.get(0);
     if (!Set.of("PREPARED", "ACTIVE").contains(tenant.status)) throw new Problem(403, "Restaurant access is suspended.");

@@ -28,7 +28,9 @@ public class OwnerInvitations {
       throw new IllegalArgumentException("Invalid POS public URL configuration");
   }
 
-  public String hostname(String slug) { return slug + "." + domain; }
+  public String restaurantUrl(String slug) {
+    return protocol + "://" + domain + (port.isBlank() ? "" : ":" + port) + "/" + ProvisioningService.normalizeSlug(slug);
+  }
 
   public record Invitation(String activationToken, String activationUrl, Instant expiresAt) {}
 
@@ -42,10 +44,8 @@ public class OwnerInvitations {
     var membership = em.createQuery("select count(m) from OwnerMembership m where m.tenantId=:tenant and m.ownerId=:owner and m.role='OWNER'", Long.class)
         .setParameter("tenant", tenantId).setParameter("owner", ownerId).getSingleResult();
     if (membership != 1) throw new Problem(404, "Owner membership not found.");
-    var hosts = em.createQuery("select h.hostname from HostnameReservation h where h.tenantId=:tenant", String.class)
-        .setParameter("tenant", tenantId).getResultList();
-    if (hosts.size() != 1 || !hosts.get(0).matches("[a-z][a-z0-9-]{2,39}\\." + java.util.regex.Pattern.quote(domain)))
-      throw new Problem(409, "Restaurant hostname is not configured.");
+    var tenant = em.find(Tenant.class, tenantId);
+    if (tenant == null) throw new Problem(404, "Restaurant not found.");
     em.createQuery("update OneTimeToken t set t.used=true, t.version=t.version+1 where t.identityId=:owner and t.purpose='OWNER_ACTIVATION' and t.used=false")
         .setParameter("owner", ownerId).executeUpdate();
     var token = new OneTimeToken();
@@ -54,6 +54,6 @@ public class OwnerInvitations {
     token.purpose = "OWNER_ACTIVATION"; token.expiresAt = Instant.now().plusSeconds(86400);
     em.persist(token);
     audit.record("Owner Invitation Created", tenantId, "Expires in 24 hours; token omitted");
-    return new Invitation(raw, protocol + "://" + hosts.get(0) + (port.isBlank() ? "" : ":" + port) + "/activate#token=" + raw, token.expiresAt);
+    return new Invitation(raw, restaurantUrl(tenant.slug) + "/activate#token=" + raw, token.expiresAt);
   }
 }

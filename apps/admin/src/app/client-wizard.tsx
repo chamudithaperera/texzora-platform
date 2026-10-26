@@ -9,7 +9,7 @@ import { PageHeader, useResource, ResourceError } from "./admin-app";
 const steps = [
   "Restaurant details",
   "Restaurant owner",
-  "Subdomain",
+  "Restaurant slug",
   "Subscription",
   "Credentials",
   "Review & create",
@@ -109,7 +109,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
     setError("");
     if (step < 5) {
       if (step === 2 && availability !== "Available") {
-        setError("Choose an available subdomain before continuing.");
+        setError("Choose an available restaurant slug before continuing.");
         return;
       }
       if (step === 3 && (form.endDate < form.startDate || !form.planId)) {
@@ -147,7 +147,7 @@ export function ClientWizard({ lead }: { lead?: Row }) {
         <PageHeader
           label="RESTAURANT POS / ONBOARDING"
           title="A workspace, prepared."
-          description="Restaurant records have been saved. The client POS application is not live."
+          description="Restaurant records have been saved. Share the activation link so the owner can create a password and sign in."
         />
         <section className="panel receipt-panel">
           <span className="receipt-check">
@@ -159,8 +159,8 @@ export function ClientWizard({ lead }: { lead?: Row }) {
             {[
               ["Tenant ID", receipt.tenant.id],
               [
-                "Reserved address",
-                `${receipt.tenant.slug}.restaurantpos.texzora.cloud`,
+                "Restaurant URL",
+                `https://restaurantpos.texzora.cloud/${receipt.tenant.slug}`,
               ],
               ["Owner username", receipt.tenant.ownerUsername],
               ["Plan", planLabel(plans?.find((p) => p.id === form.planId))],
@@ -364,14 +364,13 @@ export function ClientWizard({ lead }: { lead?: Row }) {
                       "Use 3–40 lowercase letters, numbers and single hyphens."}
                   </p>
                   <div className="hostname-preview">
-                    <span className="eyebrow">RESERVED RESTAURANT ADDRESS</span>
+                    <span className="eyebrow">RESTAURANT URL</span>
                     <strong>
+                      <span>https://restaurantpos.texzora.cloud/</span>
                       {form.slug || "your-restaurant"}
-                      <span>.restaurantpos.texzora.cloud</span>
                     </strong>
                     <p>
-                      This reserves the address. DNS and the future POS
-                      application are not deployed.
+                      Owners activate their account and sign in at this restaurant URL.
                     </p>
                   </div>
                 </>
@@ -431,8 +430,8 @@ export function ClientWizard({ lead }: { lead?: Row }) {
                       ["Owner", `${form.ownerName} (${form.ownerUsername})`],
                       ["Owner email", form.ownerEmail],
                       [
-                        "Reserved address",
-                        `${form.slug}.restaurantpos.texzora.cloud`,
+                        "Restaurant URL",
+                        `https://restaurantpos.texzora.cloud/${form.slug}`,
                       ],
                       ["Plan", planLabel(plans?.find((p) => p.id === form.planId))],
                       ["Billing", plans?.find(p => p.id === form.planId)?.billingPeriod === "TRIAL" ? "Free Trial" : form.billingCycle === "ANNUAL" ? "Yearly" : "Monthly"],

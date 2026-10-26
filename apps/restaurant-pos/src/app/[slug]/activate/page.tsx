@@ -2,13 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api as requestApi } from "@/lib/api";
+import { useParams } from "next/navigation";
 import { activationPasswordError } from "@/lib/password";
 
 type Restaurant = { restaurantName: string; logo: string };
 
 export default function ActivateOwner() {
+  const { slug } = useParams<{ slug: string }>();
+  const api = useCallback((path: string, body?: object) => requestApi(slug, path, body), [slug]);
   const token = useRef("");
   const initialized = useRef(false);
   const [restaurant, setRestaurant] = useState<Restaurant>();
@@ -22,7 +25,7 @@ export default function ActivateOwner() {
     if (!initialized.current) {
       initialized.current = true;
       token.current = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
-      window.history.replaceState(null, "", "/activate");
+      window.history.replaceState(null, "", `/${slug}/activate`);
     }
     let cancelled = false;
     async function load() {
@@ -40,7 +43,7 @@ export default function ActivateOwner() {
     }
     void load();
     return () => { cancelled = true; };
-  }, []);
+  }, [api, slug]);
 
   return <main className="login"><section className="card">
     <p className="brand">TEXZORA <span>RESTAURANT</span></p>
@@ -63,7 +66,7 @@ export default function ActivateOwner() {
           await api("auth/activate", { token: token.current, password });
           token.current = "";
           form.reset();
-          window.location.replace("/?activated=1");
+          window.location.replace(`/${slug}?activated=1`);
         } catch (e) { setError((e as Error).message); setBusy(false); }
       }}>
         <div className="field"><label htmlFor="new-password">New password</label><div className="password">
@@ -74,7 +77,7 @@ export default function ActivateOwner() {
         <label>Confirm password<input name="confirmation" type={show ? "text" : "password"} autoComplete="new-password" required maxLength={72}/></label>
         <button type="submit" disabled={busy}>{busy ? "Saving password…" : "Save password"}</button>
       </form>}
-      <p className="muted"><Link href="/">Back to restaurant sign-in</Link></p>
+      <p className="muted"><Link href={`/${slug}`}>Back to restaurant sign-in</Link></p>
     </>}
     <footer>Powered by Texzora</footer>
   </section></main>;

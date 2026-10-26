@@ -1,4 +1,4 @@
-> Phase 3 activation update: owner invitations now open the restaurant subdomain at `/activate#token=...`. Password creation happens there and returns to that restaurant’s login page. The admin-domain activation endpoint is retired (410). See [RESTAURANT-POS.md](RESTAURANT-POS.md) for migration, compatibility, routing and verification details. Older Phase 2 descriptions below describe the original release.
+> Current routing: restaurant login is `https://restaurantpos.texzora.cloud/<slug>` and activation is `/<slug>/activate#token=...`. Tenant resolution uses the existing unique slug. Historical hostname reservations are retained but no longer created or used for access. See [RESTAURANT-POS.md](RESTAURANT-POS.md). Older phase descriptions below are historical.
 
 # Restaurant POS marketing and Texzora administration
 
@@ -197,7 +197,7 @@ The Nginx example only covers the two new apps and does not replace the existing
 ## Phase 3 integration points
 
 1. Implement **one** tenant-aware Restaurant POS application, with hostname resolution against active reservations and server-enforced owner memberships/tenant identity on every query. Do not infer authorization from an arbitrary client-supplied tenant ID. Do not create repositories or deployments per restaurant.
-2. Configure wildcard DNS and a certificate specifically covering `*.restaurantpos.texzora.cloud`. A `*.texzora.cloud` certificate does not cover nested restaurant hostnames. DNS/TLS changes need separate approval.
+2. Use the existing `restaurantpos.texzora.cloud` certificate and route restaurant slug paths through the marketing gateway to POS. No per-restaurant DNS/TLS configuration is required.
 3. Connect POS login to the separate owner identities, enforce subscription allowances/permissions, and establish the tenant runtime lifecycle. Current admin sessions must never grant owner/POS access implicitly.
 4. Add real menu/order/kitchen/inventory/staff/reporting workflows. Replace marketing concepts only with verified product capabilities. Sales/usage dashboards remain unavailable until then.
 5. Add payment-provider integration, automatic billing/renewal/expiry jobs and invoice rules if required. Current subscription management is manual and MRR is contractual.

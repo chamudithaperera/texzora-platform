@@ -166,7 +166,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
     const f = new FormData(e.currentTarget);
     try {
       if (link?.mode === "activate") {
-        setMessage("Restaurant activation has moved. Ask your administrator for a replacement invitation on your restaurant’s subdomain.");
+        setMessage("Restaurant activation has moved. Ask your administrator for a replacement invitation on your restaurant URL.");
         return;
       }
       if (link) {
@@ -246,7 +246,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
           <p>
             {link
               ? link.mode === "activate"
-                ? "Ask your administrator for a replacement invitation on your restaurant’s subdomain. Create your password there, then sign in to your restaurant."
+                ? "Ask your administrator for a replacement invitation on your restaurant URL. Create your password there, then sign in to your restaurant."
                 : "Set a password of at least 12 characters."
               : recovery
                 ? "We’ll send recovery instructions to your registered email."
@@ -763,7 +763,7 @@ export function Overview() {
                         </span>
                         <div>
                           <strong>{t.restaurantName}</strong>
-                          <small>{t.slug}.restaurantpos.texzora.cloud</small>
+                          <small>restaurantpos.texzora.cloud/{t.slug}</small>
                         </div>
                         <StatusBadge>{t.status}</StatusBadge>
                       </Link>
@@ -860,7 +860,7 @@ function Systems() {
         {[
           [
             "Restaurant POS",
-            "Restaurant subscriptions, client accounts, subdomains, and activity management.",
+            "Restaurant subscriptions, client accounts, restaurant URLs, and activity management.",
             true,
           ],
           [
@@ -1023,7 +1023,7 @@ export function Clients({ initialSearch }: { initialSearch?: string } = {}) {
       <PageHeader
         label="RESTAURANT POS / CLIENTS"
         title="Every restaurant. One place."
-        description="Manage client identities, reserved addresses and account status."
+        description="Manage client identities, restaurant URLs and account status."
         action={
           <Link className="button" href="/clients/new">
             <Plus size={14} /> Add restaurant
@@ -1082,7 +1082,7 @@ export function Clients({ initialSearch }: { initialSearch?: string } = {}) {
                 {[
                   "Restaurant",
                   "Owner",
-                  "Subdomain",
+                  "Restaurant slug",
                   "Email / Phone",
                   "Plan",
                   "Status",
@@ -1110,10 +1110,7 @@ export function Clients({ initialSearch }: { initialSearch?: string } = {}) {
                       <small className="block">{t.ownerUsername}</small>
                     </td>
                     <td>
-                      <span className="mono-cell">{t.slug}</span>
-                      <small className="block">
-                        .restaurantpos.texzora.cloud
-                      </small>
+                      <a className="table-link" href={`https://restaurantpos.texzora.cloud/${t.slug}`} target="_blank" rel="noreferrer">restaurantpos.texzora.cloud/{t.slug}</a>
                     </td>
                     <td>
                       {t.email}
@@ -1163,7 +1160,7 @@ export function Clients({ initialSearch }: { initialSearch?: string } = {}) {
               description={
                 search || status
                   ? "Try a different search or status filter."
-                  : "Create a client to reserve a subdomain and prepare their workspace."
+                  : "Create a client to reserve a restaurant slug and prepare their workspace."
               }
             />
           )

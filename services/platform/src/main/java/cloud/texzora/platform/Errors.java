@@ -50,6 +50,11 @@ public class Errors {
                 "A value is already in use or this record was changed. Reload and try again."));
   }
 
+  @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+  ResponseEntity<?> notFound() {
+    return ResponseEntity.status(404).body(java.util.Map.of("message", "Endpoint not found."));
+  }
+
   @ExceptionHandler(Exception.class)
   ResponseEntity<?> unknown(Exception e) {
     if (e instanceof org.springframework.security.access.AccessDeniedException)

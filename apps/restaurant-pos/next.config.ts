@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  assetPrefix: "/_pos",
   poweredByHeader: false,
   async headers() {
     return [{ source: "/(.*)", headers: [

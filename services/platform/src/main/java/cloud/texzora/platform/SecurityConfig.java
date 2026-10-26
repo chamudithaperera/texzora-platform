@@ -25,7 +25,7 @@ public class SecurityConfig {
   @org.springframework.core.annotation.Order(1)
   SecurityFilterChain posSecurity(HttpSecurity http, SecurityContextRepository contexts) throws Exception {
     return http.securityMatcher("/api/v1/pos/**")
-        .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/pos/context", "/api/v1/pos/auth/csrf", "/api/v1/pos/auth/login", "/api/v1/pos/auth/activate").permitAll()
+        .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/pos/*/context", "/api/v1/pos/*/auth/csrf", "/api/v1/pos/*/auth/login", "/api/v1/pos/*/auth/activate").permitAll()
             .anyRequest().hasRole("POS_OWNER"))
         .securityContext(c -> c.securityContextRepository(contexts))
         .formLogin(f -> f.disable()).httpBasic(b -> b.disable())

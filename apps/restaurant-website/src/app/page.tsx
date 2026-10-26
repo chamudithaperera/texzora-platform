@@ -116,7 +116,7 @@ const faqs = [
   ],
   [
     "Will my restaurant get its own address?",
-    "Your restaurant can be assigned a unique address such as yourname.restaurantpos.texzora.cloud. Onboarding reserves this address; it does not make a POS application live.",
+    "Your restaurant can be assigned a unique address such as restaurantpos.texzora.cloud/yourname. Open your restaurant URL to activate your account and sign in.",
   ],
   [
     "Are the prices final?",
@@ -348,7 +348,7 @@ export default function Page() {
       <footer>
         <div className="container footer-top">
           <div>
-            <TexzoraLogo />
+            <TexzoraLogo src="/_marketing/brand/texzora-cloud-wordmark.png" />
             <p>
               Connected software.
               <br />

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { NextRequest } from "next/server";
-import { GET, POST } from "../app/api/v1/pos/[...path]/route";
+import { GET, POST } from "../app/[slug]/api/v1/pos/[...path]/route";
 
 test("POS proxy preserves validated Host, isolates cookies and enforces its request boundary", async () => {
   const previous = { api: process.env.API_INTERNAL_URL, domain: process.env.POS_DOMAIN, protocol: process.env.POS_PUBLIC_PROTOCOL };
@@ -19,24 +19,25 @@ test("POS proxy preserves validated Host, isolates cookies and enforces its requ
   process.env.API_INTERNAL_URL = `http://127.0.0.1:${address.port}`;
   process.env.POS_DOMAIN = "restaurantpos.localhost";
   process.env.POS_PUBLIC_PROTOCOL = "http";
-  const host = "pizzapalace.restaurantpos.localhost:3003";
+  const host = "restaurantpos.localhost:3003";
   try {
-    const req = new NextRequest(`http://${host}/api/v1/pos/context`, { headers: { host, cookie: "TEXZORA_POS_SESSION=restaurant-session; TEXZORA_SESSION=admin-session", "x-forwarded-host": "evil.example" } });
-    const result = await GET(req, { params: Promise.resolve({ path: ["context"] }) });
+    const req = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/context`, { headers: { host, cookie: "TEXZORA_POS_pizzapalace=restaurant-session; TEXZORA_POS_cafegreen=cafe-session; TEXZORA_POS_SESSION=old-session; TEXZORA_SESSION=admin-session", "x-forwarded-host": "evil.example" } });
+    const result = await GET(req, { params: Promise.resolve({ slug: "pizzapalace", path: ["context"] }) });
     assert.equal(result.status, 200);
-    assert.deepEqual(seen[0], { host: "pizzapalace.restaurantpos.localhost", cookie: "TEXZORA_SESSION=restaurant-session", forwarded: undefined, path: "/api/v1/pos/context" });
-    assert.match(result.headers.get("set-cookie")!, /^TEXZORA_POS_SESSION=/);
+    assert.deepEqual(seen[0], { host: "restaurantpos.localhost", cookie: "TEXZORA_SESSION=restaurant-session", forwarded: undefined, path: "/api/v1/pos/pizzapalace/context" });
+    assert.match(result.headers.get("set-cookie")!, /^TEXZORA_POS_pizzapalace=/);
+    assert.match(result.headers.get("set-cookie")!, /Path=\/pizzapalace; HttpOnly; SameSite=Lax/);
     assert.equal(result.headers.get("cache-control"), "no-store");
-    const invalidHost = await GET(new NextRequest("http://evil.example/api/v1/pos/context", { headers: { host: "evil.example", "x-forwarded-host": host } }), { params: Promise.resolve({ path: ["context"] }) });
+    const invalidHost = await GET(new NextRequest("http://evil.example/pizzapalace/api/v1/pos/context", { headers: { host: "evil.example", "x-forwarded-host": host } }), { params: Promise.resolve({ slug: "pizzapalace", path: ["context"] }) });
     assert.equal(invalidHost.status, 400);
-    const invalidOrigin = await POST(new NextRequest(`http://${host}/api/v1/pos/auth/activate`, { method: "POST", headers: { host, origin: "https://evil.example" }, body: "{}" }), { params: Promise.resolve({ path: ["auth", "activate"] }) });
+    const invalidOrigin = await POST(new NextRequest(`http://${host}/pizzapalace/api/v1/pos/auth/activate`, { method: "POST", headers: { host, origin: "https://evil.example" }, body: "{}" }), { params: Promise.resolve({ slug: "pizzapalace", path: ["auth", "activate"] }) });
     assert.equal(invalidOrigin.status, 403);
-    const traversal = await GET(req, { params: Promise.resolve({ path: ["..", "..", "admin"] }) });
+    const traversal = await GET(req, { params: Promise.resolve({ slug: "pizzapalace", path: ["..", "..", "admin"] }) });
     assert.equal(traversal.status, 404);
     assert.equal(seen.length, 1);
-    const activation = await POST(new NextRequest(`http://${host}/api/v1/pos/auth/activate`, { method: "POST", headers: { host, origin: `http://${host}`, "content-type": "application/json", "x-csrf-token": "test-only-csrf" }, body: JSON.stringify({ token: "test-only-token", password: "test-only-password" }) }), { params: Promise.resolve({ path: ["auth", "activate"] }) });
+    const activation = await POST(new NextRequest(`http://${host}/pizzapalace/api/v1/pos/auth/activate`, { method: "POST", headers: { host, origin: `http://${host}`, "content-type": "application/json", "x-csrf-token": "test-only-csrf" }, body: JSON.stringify({ token: "test-only-token", password: "test-only-password" }) }), { params: Promise.resolve({ slug: "pizzapalace", path: ["auth", "activate"] }) });
     assert.equal(activation.status, 200);
-    assert.equal(seen[1].path, "/api/v1/pos/auth/activate");
+    assert.equal(seen[1].path, "/api/v1/pos/pizzapalace/auth/activate");
   } finally {
     for (const [key, value] of Object.entries({ API_INTERNAL_URL: previous.api, POS_DOMAIN: previous.domain, POS_PUBLIC_PROTOCOL: previous.protocol })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;

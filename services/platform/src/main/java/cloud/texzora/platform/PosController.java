@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/pos")
+@RequestMapping("/api/v1/pos/{slug}")
 public class PosController {
   private final PosAccess access;
   private final EntityManager em;
@@ -32,12 +32,12 @@ public class PosController {
   }
   @GetMapping("/context")
   @Transactional(readOnly=true)
-  public Map<String,Object> context(HttpServletRequest req) {
-    var t=access.tenant(req);
+  public Map<String,Object> context(@PathVariable String slug, HttpServletRequest req) {
+    var t=access.tenant(req, slug);
     return Map.of("restaurantName",t.restaurantName,"slug",t.slug,"logo",t.logoData==null?"":t.logoData);
   }
   @GetMapping("/auth/csrf")
-  public Map<String,String> csrf(CsrfToken token) { return Map.of("token",token.getToken()); }
+  public Map<String,String> csrf(@PathVariable String slug, HttpServletRequest req, CsrfToken token) { access.tenant(req, slug); return Map.of("token",token.getToken()); }
 
   record Activation(
       @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=128) String token,
@@ -45,9 +45,9 @@ public class PosController {
 
   @PostMapping("/auth/activate")
   @Transactional
-  public Map<String,Object> activate(@Valid @RequestBody Activation input, HttpServletRequest req) {
+  public Map<String,Object> activate(@PathVariable String slug, @Valid @RequestBody Activation input, HttpServletRequest req) {
     rates.check("pos-activate-ip:"+clients.address(req), 20);
-    var tenant = access.tenant(req);
+    var tenant = access.tenant(req, slug);
     rates.check("pos-activate-tenant:"+tenant.id, 10);
     int bytes = input.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
     if (bytes < 12 || bytes > 72) throw new Problem(400, "Password must contain 12–72 UTF-8 bytes.");
@@ -75,8 +75,8 @@ public class PosController {
 
   @PostMapping("/auth/login")
   @Transactional
-  public Map<String,Object> login(@Valid @RequestBody AuthController.Login input, HttpServletRequest req, HttpServletResponse res) {
-    var t=access.tenant(req);
+  public Map<String,Object> login(@PathVariable String slug, @Valid @RequestBody AuthController.Login input, HttpServletRequest req, HttpServletResponse res) {
+    var t=access.tenant(req, slug);
     rates.check("pos-login-ip:"+clients.address(req),30);
     rates.check("pos-login-id:"+secrets.hash(t.id+":"+input.identity().toLowerCase(Locale.ROOT)),10);
     var found=em.createQuery("select o from OwnerIdentity o, OwnerMembership m where m.ownerId=o.id and m.tenantId=:tenant and (lower(o.email)=:identity or lower(o.username)=:identity) and m.role='OWNER'",OwnerIdentity.class)
@@ -96,13 +96,14 @@ public class PosController {
   }
   @GetMapping("/me")
   @Transactional(readOnly=true)
-  public Map<String,Object> me(HttpServletRequest req, Authentication auth) {
-    var t=access.tenant(req); var o=access.member(t,auth.getName());
+  public Map<String,Object> me(@PathVariable String slug, HttpServletRequest req, Authentication auth) {
+    var t=access.tenant(req, slug); var o=access.member(t,auth.getName());
     var branches=em.createQuery("select b from Branch b where b.tenantId=:tenant",Branch.class).setParameter("tenant",t.id).getResultList();
     return Map.of("username",o.username,"restaurantName",t.restaurantName,"role","OWNER","branches",branches);
   }
   @PostMapping("/auth/logout")
-  public Map<String,Boolean> logout(HttpServletRequest req) {
+  public Map<String,Boolean> logout(@PathVariable String slug, HttpServletRequest req, Authentication auth) {
+    access.member(access.tenant(req, slug), auth.getName());
     if(req.getSession(false)!=null) req.getSession().invalidate();
     SecurityContextHolder.clearContext(); return Map.of("ok",true);
   }

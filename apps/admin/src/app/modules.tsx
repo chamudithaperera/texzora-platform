@@ -862,13 +862,13 @@ export function SettingsPanel() {
             <ShieldCheck size={25} strokeWidth={1.2} />
             <h2>Infrastructure boundary</h2>
             <p>
-              Tenant addresses are reserved in the database. Wildcard DNS, TLS
-              and client POS deployment are prepared separately for Phase 3.
+              Each restaurant uses its unique slug on the shared Restaurant POS hostname.
+              Access is checked against the restaurant account and subscription.
             </p>
-            <code>*.restaurantpos.texzora.cloud</code>
+            <code>https://restaurantpos.texzora.cloud/&lt;restaurant-slug&gt;</code>
             <div className="notice">
-              A *.texzora.cloud certificate does not cover these nested
-              addresses. No DNS changes happen here.
+              Restaurant activation and sign-in use the existing product certificate.
+              No per-restaurant DNS configuration is required.
             </div>
           </section>
         </div>
@@ -1050,7 +1050,7 @@ export function ClientDetails({ id }: { id: string }) {
       <PageHeader
         label="RESTAURANT POS / CLIENT DETAILS"
         title={String(t.restaurantName)}
-        description={`${t.slug}.restaurantpos.texzora.cloud`}
+        description={`https://restaurantpos.texzora.cloud/${t.slug}`}
         action={<StatusBadge>{t.status}</StatusBadge>}
       />
       <div className="notice module-notice">

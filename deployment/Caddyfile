@@ -1,9 +1,3 @@
-{
-	on_demand_tls {
-		ask http://api:8080/api/public/pos/tls-authorization
-	}
-}
-
 # This proxy serves Texzora only. Certificate storage persists in Texzora volumes.
 texzora.cloud {
 	encode zstd gzip
@@ -25,28 +19,4 @@ admin.texzora.cloud {
 		header_up X-Texzora-Client-IP {remote_host}
 		header_up X-Real-IP {remote_host}
 	}
-}
-# Per-restaurant certificates are issued only after the registry approves the SNI.
-# This catch-all avoids requesting a wildcard certificate (which needs DNS API access).
-https:// {
-	tls {
-		on_demand
-	}
-	@restaurant host *.restaurantpos.texzora.cloud
-	handle @restaurant {
-		reverse_proxy pos:3003 {
-			header_up Host {host}
-			header_up -X-Forwarded-Host
-			header_up X-Texzora-Client-IP {remote_host}
-		}
-	}
-	handle {
-		respond "Unknown restaurant hostname" 404
-	}
-}
-
-http:// {
-	@restaurant host *.restaurantpos.texzora.cloud
-	redir @restaurant https://{host}{uri} 308
-	respond "Unknown hostname" 404
 }

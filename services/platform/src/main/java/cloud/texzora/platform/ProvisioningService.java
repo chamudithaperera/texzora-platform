@@ -116,7 +116,7 @@ public class ProvisioningService {
       return Map.of("tenant", existing.get(), "replayed", true);
     }
     String slug = normalizeSlug(c.slug);
-    if (!available(slug)) throw new Problem(409, "This subdomain is already reserved.");
+    if (!available(slug)) throw new Problem(409, "This restaurant slug is already reserved.");
     Plan plan =
         plans.findById(c.planId).orElseThrow(() -> new Problem(400, "Choose a valid plan."));
     if (!plan.status.equals("ACTIVE"))
@@ -166,10 +166,6 @@ public class ProvisioningService {
     branch.name = "Primary branch";
     branch.address = t.address;
     branches.save(branch);
-    var hostname = new HostnameReservation();
-    hostname.tenantId = t.id;
-    hostname.hostname = invitations.hostname(slug);
-    hostnames.save(hostname);
     var sub = new Subscription();
     sub.tenantId = t.id;
     sub.planId = plan.id;
