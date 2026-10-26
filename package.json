@@ -3,15 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=@texzora/website",
-    "build": "npm run build --workspace=@texzora/website",
+    "build": "npm run build --workspaces --if-present",
     "start": "npm run start --workspace=@texzora/website",
-    "lint": "npm run lint --workspace=@texzora/website",
-    "typecheck": "npm run typecheck --workspace=@texzora/website",
-    "test": "npm run test --workspace=@texzora/website"
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspace=@texzora/website",
+    "dev:restaurant": "npm run dev -w @texzora/restaurant-website",
+    "dev:admin": "npm run dev -w @texzora/admin",
+    "test:backend": "mvn -f services/platform/pom.xml test"
   },
   "engines": {
     "node": ">=22.0.0"
