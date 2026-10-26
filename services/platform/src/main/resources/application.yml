@@ -37,6 +37,7 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+      accept-float-as-int: false
 texzora:
   trusted-proxy-cidrs: ${TRUSTED_PROXY_CIDRS:}
   encryption-key: ${ENCRYPTION_KEY}

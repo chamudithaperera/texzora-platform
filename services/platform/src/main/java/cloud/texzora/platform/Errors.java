@@ -31,6 +31,7 @@ public class Errors {
     MethodArgumentNotValidException.class,
     jakarta.validation.ConstraintViolationException.class,
     org.springframework.http.converter.HttpMessageNotReadableException.class,
+    org.springframework.web.bind.MissingRequestHeaderException.class,
     org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
   })
   ResponseEntity<?> invalid(Exception e) {

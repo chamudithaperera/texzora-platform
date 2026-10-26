@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { NextRequest } from "next/server";
-import { GET, POST } from "../app/[slug]/api/v1/pos/[...path]/route";
+import { GET, POST, PUT } from "../app/[slug]/api/v1/pos/[...path]/route";
 
 test("POS proxy preserves validated Host, isolates cookies and enforces its request boundary", async () => {
   const previous = { api: process.env.API_INTERNAL_URL, domain: process.env.POS_DOMAIN, protocol: process.env.POS_PUBLIC_PROTOCOL };
@@ -38,6 +38,17 @@ test("POS proxy preserves validated Host, isolates cookies and enforces its requ
     const activation = await POST(new NextRequest(`http://${host}/pizzapalace/api/v1/pos/auth/activate`, { method: "POST", headers: { host, origin: `http://${host}`, "content-type": "application/json", "x-csrf-token": "test-only-csrf" }, body: JSON.stringify({ token: "test-only-token", password: "test-only-password" }) }), { params: Promise.resolve({ slug: "pizzapalace", path: ["auth", "activate"] }) });
     assert.equal(activation.status, 200);
     assert.equal(seen[1].path, "/api/v1/pos/pizzapalace/auth/activate");
+    const branch="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const saleReq=new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/sales`,{method:"POST",headers:{host,origin:`http://${host}`,"content-type":"application/json","idempotency-key":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},body:"{}"});
+    assert.equal((await POST(saleReq,{params:Promise.resolve({slug:"pizzapalace",path:["branches",branch,"sales"]})})).status,200);
+    assert.equal(seen[2].path,`/api/v1/pos/pizzapalace/branches/${branch}/sales`);
+    const historyReq=new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/sales?page=2&tenantId=forged`,{headers:{host}});
+    await GET(historyReq,{params:Promise.resolve({slug:"pizzapalace",path:["branches",branch,"sales"]})});
+    assert.equal(seen[3].path,`/api/v1/pos/pizzapalace/branches/${branch}/sales?page=2`);
+    const settingsReq=new NextRequest(`http://${host}/pizzapalace/api/v1/pos/settings`,{method:"PUT",headers:{host,origin:`http://${host}`,"content-type":"application/json"},body:"{}"});
+    assert.equal((await PUT(settingsReq,{params:Promise.resolve({slug:"pizzapalace",path:["settings"]})})).status,200);
+    assert.equal((await POST(saleReq,{params:Promise.resolve({slug:"pizzapalace",path:["branches","forged","sales"]})})).status,404);
+
   } finally {
     for (const [key, value] of Object.entries({ API_INTERNAL_URL: previous.api, POS_DOMAIN: previous.domain, POS_PUBLIC_PROTOCOL: previous.protocol })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;

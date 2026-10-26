@@ -24,11 +24,13 @@ if 'compose' in args:
     if 'pull' in args and mode == 'pull-failure':
         sys.exit(1)
     if 'ps' in args and '--all' in args:
-        if mode in ('backup-failure', 'success', 'proxy-success', 'proxy-validation-failure'):
+        if mode in ('backup-failure', 'success', 'proxy-success', 'proxy-validation-failure', 'role-failure'):
             print('texzora-db')
     if 'ps' in args and 'proxy' in args and mode in ('proxy-success', 'proxy-validation-failure'):
         print('texzora-proxy')
     if 'caddy' in args and 'validate' in args and mode == 'proxy-validation-failure':
+        sys.exit(1)
+    if 'psql' in args and mode == 'role-failure':
         sys.exit(1)
     if 'pg_dump' in args:
         if mode == 'backup-failure':
@@ -45,7 +47,7 @@ class DeploymentBoundaries(unittest.TestCase):
             tools = home / 'bin'
             (app / 'deployment').mkdir(parents=True)
             tools.mkdir()
-            for name in ('deploy.sh', 'preflight.sh', 'backup.sh'):
+            for name in ('deploy.sh', 'preflight.sh', 'backup.sh', 'provision-runtime.py'):
                 text = (ROOT / 'deployment' / name).read_text()
                 (app / 'deployment' / name).write_text(text.replace('/home/deploy/texzora', str(app)))
             (app / '.env').write_text('DATABASE_PASSWORD=private-test-value\nIMAGE_TAG=old\n')
@@ -129,6 +131,13 @@ class DeploymentBoundaries(unittest.TestCase):
         self.assertLess(dump_at, up_at)
         self.assertEqual(release, SHA)
         self.assertEqual((dumps, partials), (1, 0))
+
+    def test_runtime_role_failure_blocks_application_release(self):
+        result, calls, release, _, _ = self.run_scenario('role-failure')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('role provisioning failed', result.stderr)
+        self.assertFalse(any('up' in c and '--wait-timeout' in c for c in calls))
+        self.assertIsNone(release)
 
     def test_existing_proxy_is_validated_then_reloaded(self):
         result, calls, release, _, _ = self.run_scenario('proxy-success')

@@ -850,4 +850,103 @@ class PlatformIntegrationTest {
     mvc.perform(get("/api/public/pos/tls-authorization").param("domain", "testrest.restaurantpos.texzora.cloud")).andExpect(status().isNotFound());
     assertEquals(0, db.queryForObject("select count(*) from hostname_reservation", Integer.class));
   }
+  record PosFixture(String slug,UUID tenant,UUID owner,UUID branch,String principal) {}
+  PosFixture posFixture(String slug) throws Exception {
+    var r=provisionOwner(slug);var tenant=UUID.fromString(r.get("tenant").get("id").asText());
+    UUID owner=db.queryForObject("select owner_id from owner_membership where tenant_id=?",UUID.class,tenant);
+    db.update("update owner_identity set status='ACTIVE' where id=?",owner);
+    UUID branch=db.queryForObject("select id from branch where tenant_id=?",UUID.class,tenant);
+    return new PosFixture(slug,tenant,owner,branch,"pos:"+tenant+":"+owner);
+  }
+  org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder posCall(PosFixture f,String method,String path,Object input) throws Exception {
+    var call=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method),"/api/v1/pos/"+f.slug+"/"+path)
+      .header("Host","restaurantpos.texzora.cloud").with(user(f.principal).roles("POS_OWNER"));
+    if(input!=null)call.with(csrf()).contentType("application/json").content(body(input));return call;
+  }
+  com.fasterxml.jackson.databind.JsonNode posJson(PosFixture f,String method,String path,Object input) throws Exception {
+    return json.readTree(mvc.perform(posCall(f,method,path,input)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+  }
+  Map<String,Object> menuItem(UUID category,String price,long version) {
+    return Map.of("categoryId",category,"name","Coffee","description","Fresh coffee","price",price,"available",true,"archived",false,"version",version);
+  }
+  @Test void posCashSaleSnapshotsChargesAndRetriesAtomically() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Drinks","archived",false,"version",0)).get("id").asText());
+    var item=posJson(f,"POST","menu/items",menuItem(category,"19.99",0));
+    posJson(f,"PUT","settings",Map.of("taxRate","12.50","serviceRate","10.00","version",0));
+    var quoteInput=Map.of("lines",List.of(Map.of("itemId",item.get("id").asText(),"quantity",3,"version",0)),"settingsVersion",1);
+    var quote=posJson(f,"POST","branches/"+f.branch+"/quotes",quoteInput);
+    assertEquals("59.97",quote.get("subtotal").asText());assertEquals("7.50",quote.get("tax").asText());assertEquals("6.00",quote.get("serviceCharge").asText());assertEquals("73.47",quote.get("total").asText());
+    var payment=Map.of("quote",quoteInput,"expectedTotal","73.47","tendered","100.00");UUID key=UUID.randomUUID();
+    var result=mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andReturn();
+    var receipt=json.readTree(result.getResponse().getContentAsString());assertEquals("26.53",receipt.get("change").asText());assertEquals("R-000001",receipt.get("receiptNumber").asText());
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(receipt.get("id").asText()));
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",Map.of("quote",quoteInput,"expectedTotal","73.47","tendered","200.00")).header("Idempotency-Key",key)).andExpect(status().isConflict());
+    assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));assertEquals(1,db.queryForObject("select count(*) from pos_cash_payment",Integer.class));
+    posJson(f,"PUT","menu/items/"+item.get("id").asText(),menuItem(category,"25.00",0));
+    var saved=posJson(f,"GET","branches/"+f.branch+"/sales/"+receipt.get("id").asText(),null);
+    assertEquals("19.99",saved.get("lines").get(0).get("unitPrice").asText());assertEquals("73.47",saved.get("total").asText());
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",payment).header("Idempotency-Key",UUID.randomUUID())).andExpect(status().isConflict());
+    mvc.perform(posCall(other,"GET","branches/"+f.branch+"/sales/"+receipt.get("id").asText(),null)).andExpect(status().isNotFound());
+    mvc.perform(posCall(other,"PUT","menu/items/"+item.get("id").asText(),menuItem(category,"1.00",1))).andExpect(status().isNotFound());
+    assertEquals(0,posJson(other,"GET","menu",null).get("items").size());
+    var freshInput=Map.of("lines",List.of(Map.of("itemId",item.get("id").asText(),"quantity",1,"version",1)),"settingsVersion",1);
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",Map.of("quote",freshInput,"expectedTotal","30.63","tendered","1.00")).header("Idempotency-Key",UUID.randomUUID())).andExpect(status().isBadRequest());
+    assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
+    db.update("update subscription set status='SUSPENDED' where tenant_id=?",f.tenant);
+    mvc.perform(posCall(f,"GET","menu",null)).andExpect(status().isForbidden());
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/quotes",freshInput)).andExpect(status().isForbidden());
+  }
+  @Test void posConcurrentCheckoutAndRlsPoolContext() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    UUID category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","version",0,"archived",false)).get("id").asText());
+    var item=posJson(f,"POST","menu/items",menuItem(category,"0.05",0));
+    posJson(f,"PUT","settings",Map.of("taxRate","10","serviceRate","10","version",0));
+    var quoteInput=Map.of("lines",List.of(Map.of("itemId",item.get("id").asText(),"quantity",1,"version",0)),"settingsVersion",1);
+    assertEquals("0.07",posJson(f,"POST","branches/"+f.branch+"/quotes",quoteInput).get("total").asText());
+    UUID key=UUID.randomUUID();var payment=Map.of("quote",quoteInput,"expectedTotal","0.07","tendered","1.00");
+    var pool=java.util.concurrent.Executors.newFixedThreadPool(2);var start=new java.util.concurrent.CountDownLatch(1);
+    try{
+      java.util.concurrent.Callable<Integer> pay=()->{start.await();return mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",payment).header("Idempotency-Key",key)).andReturn().getResponse().getStatus();};
+      var a=pool.submit(pay);var b=pool.submit(pay);start.countDown();assertEquals(200,a.get(20,java.util.concurrent.TimeUnit.SECONDS));assertEquals(200,b.get(20,java.util.concurrent.TimeUnit.SECONDS));
+      assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
+    }finally{pool.shutdownNow();}
+    db.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection->{
+      connection.setAutoCommit(false);
+      try(var statement=connection.createStatement()){
+        statement.execute("set local role texzora_runtime");
+        try(var rows=statement.executeQuery("select count(*) from pos_sale")){rows.next();assertEquals(0,rows.getInt(1));}
+        statement.execute("select set_config('texzora.tenant_id','"+f.tenant+"',true)");
+        try(var rows=statement.executeQuery("select count(*) from pos_sale")){rows.next();assertEquals(1,rows.getInt(1));}
+        statement.execute("select set_config('texzora.tenant_id','"+other.tenant+"',true)");
+        try(var rows=statement.executeQuery("select count(*) from pos_sale")){rows.next();assertEquals(0,rows.getInt(1));}
+        var save=connection.setSavepoint();assertThrows(java.sql.SQLException.class,()->statement.execute("delete from pos_sale"));connection.rollback(save);
+        save=connection.setSavepoint();assertThrows(java.sql.SQLException.class,()->statement.execute("insert into pos_category(id,tenant_id,name) values ('"+UUID.randomUUID()+"','"+f.tenant+"','Forbidden')"));connection.rollback(save);
+        connection.rollback();statement.execute("set local role texzora_runtime");
+        try(var rows=statement.executeQuery("select count(*) from pos_sale")){rows.next();assertEquals(0,rows.getInt(1));}
+        try(var rows=statement.executeQuery("select rolsuper,rolbypassrls from pg_roles where rolname=current_user")){rows.next();assertFalse(rows.getBoolean(1));assertFalse(rows.getBoolean(2));}
+        connection.rollback();
+      }finally{connection.setAutoCommit(true);}
+      return null;
+    });
+  }
+
+  @Test void posRejectsInvalidAndStaleMenuRequestsWithoutRecordingSales() throws Exception {
+    var f=posFixture("pizzapalace");var cat=posJson(f,"POST","menu/categories",Map.of("name","Drinks","version",0,"archived",false));
+    UUID category=UUID.fromString(cat.get("id").asText());var item=posJson(f,"POST","menu/items",menuItem(category,"50.00",0));
+    mvc.perform(posCall(f,"PUT","settings",Map.of("taxRate","100.01","serviceRate","0","version",0))).andExpect(status().isBadRequest());
+    for(Object quantity:List.of(0,-1,1000,1.5)){
+      var input=Map.of("lines",List.of(Map.of("itemId",item.get("id").asText(),"quantity",quantity,"version",0)),"settingsVersion",0);
+      mvc.perform(posCall(f,"POST","branches/"+f.branch+"/quotes",input)).andExpect(status().isBadRequest());
+    }
+    var lines=List.of(Map.of("itemId",item.get("id").asText(),"quantity",1,"version",0));var input=Map.of("lines",lines,"settingsVersion",0);
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",Map.of("quote",input,"expectedTotal","50.00","tendered","100.00"))).andExpect(status().isBadRequest());
+    posJson(f,"PUT","settings",Map.of("taxRate","5","serviceRate","0","version",0));
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/quotes",input)).andExpect(status().isConflict());
+    posJson(f,"PUT","menu/categories/"+category,Map.of("name","Drinks","version",0,"archived",true));
+    mvc.perform(posCall(f,"POST","branches/"+f.branch+"/quotes",Map.of("lines",lines,"settingsVersion",1))).andExpect(status().isConflict());
+    mvc.perform(posCall(f,"PUT","menu/categories/"+category,Map.of("name","Drinks","version",0,"archived",false))).andExpect(status().isConflict());
+    assertEquals(0,db.queryForObject("select count(*) from pos_sale",Integer.class));
+  }
+
 }

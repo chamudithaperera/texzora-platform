@@ -153,7 +153,7 @@ jobs:
         run: |
           ssh texzora-production 'test -d /home/deploy/texzora && test "$(readlink -f /home/deploy/texzora)" = /home/deploy/texzora && mkdir -p /home/deploy/texzora/deployment && install -d -m 700 /home/deploy/texzora/.registry'
           scp compose.prod.yml texzora-production:/home/deploy/texzora/compose.prod.yml
-          scp deployment/preflight.sh deployment/deploy.sh deployment/backup.sh deployment/activate-https.sh deployment/Caddyfile texzora-production:/home/deploy/texzora/deployment/
+          scp deployment/preflight.sh deployment/deploy.sh deployment/backup.sh deployment/activate-https.sh deployment/provision-runtime.py deployment/Caddyfile texzora-production:/home/deploy/texzora/deployment/
       - name: Authenticate private image pulls with temporary workflow credentials
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

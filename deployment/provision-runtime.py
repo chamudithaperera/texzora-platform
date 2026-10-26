@@ -4,6 +4,8 @@ from pathlib import Path
 import secrets
 import subprocess
 import sys
+import tempfile
+import os
 
 env_file = Path(sys.argv[1] if len(sys.argv) > 1 else '.env')
 compose_file = sys.argv[2] if len(sys.argv) > 2 else 'compose.prod.yml'
@@ -24,6 +26,10 @@ if result.returncode:
     # Never include SQL or psql diagnostics: they may contain the secret statement.
     raise SystemExit('Runtime database role provisioning failed; deployment stopped before app startup.')
 lines = [line for line in lines if not line.startswith('DATABASE_RUNTIME_PASSWORD=')]
-env_file.write_text('\n'.join(lines) + '\nDATABASE_RUNTIME_PASSWORD=' + password + '\n')
+with tempfile.NamedTemporaryFile(mode='w', dir=env_file.parent, prefix='.runtime-env-', delete=False) as temp:
+    temp.write('\n'.join(lines) + '\nDATABASE_RUNTIME_PASSWORD=' + password + '\n')
+    temp.flush()
+    os.fsync(temp.fileno())
+os.replace(temp.name, env_file)
 env_file.chmod(0o600)
 print('Restricted Texzora runtime database login is ready.')
