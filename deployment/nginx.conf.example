@@ -1,0 +1,30 @@
+# Install only after deployment approval, valid DNS, and certificates are available.
+# Existing texzora.cloud routing is intentionally absent from this configuration.
+server {
+    listen 443 ssl;
+    server_name restaurantpos.texzora.cloud;
+    ssl_certificate /etc/letsencrypt/live/restaurantpos.texzora.cloud/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/restaurantpos.texzora.cloud/privkey.pem;
+    client_max_body_size 512k;
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Texzora-Client-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+server {
+    listen 443 ssl;
+    server_name admin.texzora.cloud;
+    ssl_certificate /etc/letsencrypt/live/admin.texzora.cloud/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/admin.texzora.cloud/privkey.pem;
+    client_max_body_size 512k;
+    location / {
+        proxy_pass http://127.0.0.1:3002;
+        proxy_set_header Host $host;
+        proxy_set_header X-Texzora-Client-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

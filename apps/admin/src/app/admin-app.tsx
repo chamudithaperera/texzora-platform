@@ -680,6 +680,48 @@ export function Overview() {
                 </article>
               ))}
             </div>
+            <section className="panel registration-panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>Restaurant registrations</h2>
+                  <p>Actual onboarding activity over the last 14 days · UTC.</p>
+                </div>
+              </div>
+              {Number(data.totalRestaurants) === 0 ? (
+                <EmptyState
+                  title="Your growth starts with the first restaurant."
+                  description="Registration history will appear as restaurants are onboarded."
+                />
+              ) : (
+                <figure
+                  className="registration-chart"
+                  aria-label="Daily restaurant registrations over the last 14 days"
+                >
+                  <div className="registration-bars">
+                    {(
+                      data.registrations as { date: string; count: number }[]
+                    ).map((day) => (
+                      <div
+                        key={day.date}
+                        title={`${day.date}: ${day.count} registrations`}
+                      >
+                        <span>{day.count}</span>
+                        <i
+                          style={{
+                            height: `${day.count ? Math.max(6, (day.count / Math.max(...(data.registrations as { count: number }[]).map((d) => d.count))) * 95) : 2}px`,
+                          }}
+                        />
+                        <small>{day.date.slice(8)}</small>
+                      </div>
+                    ))}
+                  </div>
+                  <figcaption>
+                    Day of month · Each bar counts saved restaurant
+                    registrations.
+                  </figcaption>
+                </figure>
+              )}
+            </section>
             <div className="dashboard-grid">
               <section className="panel">
                 <div className="panel-heading">

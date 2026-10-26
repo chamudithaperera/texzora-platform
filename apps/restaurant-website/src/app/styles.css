@@ -144,7 +144,7 @@
   padding: 23px 0 40px;
   font-size: 9px;
   letter-spacing: 0.5px;
-  color: #6e7b8f;
+  color: #68768a;
 }
 .hero-bottom > a {
   display: flex;
@@ -276,7 +276,7 @@
   gap: 10px;
   font-size: 9px;
   padding: 11px 12px;
-  color: #8490a2;
+  color: #68768a;
   border-radius: 5px;
   margin-bottom: 5px;
 }
@@ -302,7 +302,7 @@
   padding: 14px 17px;
   border-bottom: 1px solid #edf0f4;
   font-size: 8px;
-  color: #96a0b0;
+  color: #68768a;
 }
 .software-top b {
   font-weight: 550;
@@ -311,7 +311,7 @@
 .software-top i {
   font-style: normal;
   margin: 0 7px;
-  color: #cbd0d8;
+  color: #68768a;
 }
 .preview-mark {
   background: #f1f5fc;
@@ -332,14 +332,14 @@
   gap: 14px;
   align-items: center;
   background: #f6f7f9;
-  color: #7c8798;
+  color: #68768a;
   font-size: 8px;
   padding: 6px 8px;
   border-radius: 4px;
 }
 .software-toolbar > svg {
   margin-left: auto;
-  color: #8c9bb0;
+  color: #68768a;
 }
 .software-body {
   padding: 10px 19px 24px;
@@ -354,7 +354,7 @@
   align-items: center;
   gap: 18px;
   font-size: 8px;
-  color: #8a96a6;
+  color: #68768a;
   margin-bottom: 14px;
 }
 .preview-tabs b {
@@ -483,7 +483,7 @@
   gap: 4px;
   align-items: center;
   font-size: 6px;
-  color: #608377;
+  color: #68768a;
   margin-top: 10px;
 }
 .preview-metrics {
@@ -512,11 +512,11 @@
   border-bottom: 1px solid #edf0f4;
   padding: 15px 0;
   font-size: 9px;
-  color: #6c7c93;
+  color: #68768a;
 }
 .preview-table > div:first-child {
   font-size: 8px;
-  color: #909bad;
+  color: #68768a;
 }
 .kitchen-lanes {
   display: grid;
@@ -532,7 +532,7 @@
 .kitchen-lanes h4 {
   font-size: 8px;
   font-weight: 500;
-  color: #71839e;
+  color: #68768a;
   display: flex;
   justify-content: space-between;
   margin-bottom: 18px;
@@ -608,13 +608,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 7px;
-  color: #8b9aaf;
+  color: #68768a;
   margin-top: 12px;
 }
 .scope-note {
   font-size: 11px;
   margin-top: 22px;
-  color: #788496;
+  color: #68768a;
 }
 .steps {
   display: grid;
@@ -652,7 +652,7 @@
 }
 .pricing-toolbar > p {
   font-size: 11px;
-  color: #728096;
+  color: #68768a;
 }
 .billing-toggle {
   display: flex;
@@ -778,7 +778,7 @@
 .faq-list details p {
   font-size: 12px;
   padding: 0 26px 23px 33px;
-  color: #6c7b91;
+  color: #68768a;
 }
 .contact-layout {
   display: grid;
@@ -882,7 +882,7 @@ footer {
   border-top: 1px solid var(--border);
   padding-block: 22px;
   font-size: 10px;
-  color: #8b96a6;
+  color: #68768a;
 }
 .footer-bottom > span:last-child {
   font-family: var(--font-geist-mono);
@@ -1204,5 +1204,19 @@ footer {
   }
   .feature-category {
     font-size: 9px;
+  }
+}
+
+.hero-copy {
+  animation: gentle-entrance 0.6s ease-out;
+}
+@keyframes gentle-entrance {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: texzora
+      POSTGRES_USER: texzora
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U texzora -d texzora"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    profiles: [apps]
+    build:
+      context: services/platform
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/texzora
+      DATABASE_USER: texzora
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a base64-encoded 32-byte ENCRYPTION_KEY}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ADMIN_URL: ${ADMIN_URL:-https://admin.texzora.cloud}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_TOTP: ${BOOTSTRAP_ADMIN_TOTP:-}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    expose: ["8080"]
+  restaurant:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: deployment/frontend.Dockerfile
+      args:
+        APP: restaurant-website
+        API_INTERNAL_URL: http://api:8080
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on: [api]
+  admin:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: deployment/frontend.Dockerfile
+      args:
+        APP: admin
+        API_INTERNAL_URL: http://api:8080
+    ports: ["127.0.0.1:3002:3002"]
+    depends_on: [api]
+volumes:
+  postgres_data:

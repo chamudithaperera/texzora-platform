@@ -25,11 +25,9 @@ export async function api<T = Row>(
     cache: "no-store",
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
-  const data = await res
-    .json()
-    .catch(() => ({
-      message: "The service is unavailable. Please try again.",
-    }));
+  const data = await res.json().catch(() => ({
+    message: "The service is unavailable. Please try again.",
+  }));
   if (!res.ok)
     throw new Error(data.message || `Request failed (${res.status}).`);
   return data;

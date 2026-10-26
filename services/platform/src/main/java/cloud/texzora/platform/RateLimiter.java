@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 @Service public class RateLimiter {
+ @org.springframework.scheduling.annotation.Scheduled(fixedDelay=3600000) public void cleanup(){db.update("DELETE FROM rate_bucket WHERE expires_at < now() - interval '1 day'");}
  private final JdbcTemplate db;public RateLimiter(JdbcTemplate db){this.db=db;}
  @Transactional(propagation=Propagation.REQUIRES_NEW, noRollbackFor=RateExceeded.class)
  public void check(String key,int limit){
