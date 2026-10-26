@@ -1,6 +1,8 @@
 name: Deploy Texzora to Lightsail
-# First deployments are deliberately manual. Publishing this branch cannot restart production.
+# Main-branch pushes verify, build immutable images, and deploy Texzora automatically.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       deploy:
@@ -54,7 +56,7 @@ jobs:
           python3 deployment/test_deployment.py
           DATABASE_PASSWORD=validation-only ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= GHCR_OWNER=validation IMAGE_TAG=${GITHUB_SHA} docker compose -p texzora-prod -f compose.prod.yml config --quiet
   build:
-    if: ${{ inputs.build_images }}
+    if: ${{ github.event_name == 'push' || inputs.build_images }}
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -110,7 +112,7 @@ jobs:
           cache-from: type=gha,scope=texzora-${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=texzora-${{ matrix.image }}
   deploy:
-    if: ${{ always() && inputs.deploy && needs.verify.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ always() && (github.event_name == 'push' || inputs.deploy) && needs.verify.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     needs: [verify, build]
     permissions:
       contents: read

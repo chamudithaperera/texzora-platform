@@ -77,7 +77,7 @@ Keep `TRUSTED_PROXY_CIDRS` empty until the actual proxy network has been checked
 
 ## 3. Private GHCR image pulls
 
-The workflow publishes four packages: `texzora-api`, `texzora-website`, `texzora-restaurant`, `texzora-admin`, using GitHub's job token. It sends a temporary read-capable job token over verified SSH for deployment. That Docker login uses **only** `/home/deploy/texzora/.registry`, leaving the existing MThreads registry login untouched. The temporary login file is deleted after deployment. No long-lived package token is required in repository secrets.
+The workflow publishes five packages: `texzora-pos`, `texzora-api`, `texzora-website`, `texzora-restaurant`, `texzora-admin`, using GitHub's job token. It sends a temporary read-capable job token over verified SSH for deployment. That Docker login uses **only** `/home/deploy/texzora/.registry`, leaving the existing MThreads registry login untouched. The temporary login file is deleted after deployment. No long-lived package token is required in repository secrets.
 
 If GitHub denies package access, grant this repository Actions access under each package's settings. For manual recovery after the job token expires, authenticate in a Texzora-specific Docker config with an authorized `read:packages` token; never overwrite MThreads' default registry login.
 
@@ -101,7 +101,7 @@ Do not expose DB ports to GitHub runners. SSH must be reachable by the selected 
 
 ## 5. Run the first GitHub deployment
 
-Publish these deployment files to the default branch first. The production workflow is **manual only**: pushing code does not restart either project. Open Actions → **Deploy Texzora to Lightsail** → Run workflow → select the intended branch. Leave **Build images** and **Deploy** checked for a normal release. For preparation while awaiting a server snapshot, uncheck Deploy to build images only. You may later deploy the same commit with Build images unchecked after confirming all four images were published successfully.
+Publish these deployment files to the default branch first. Every push to **main** now verifies, builds immutable images and deploys **texzora-prod** automatically. Pull requests and other branches do not deploy. Manual dispatch remains available for recovery or build-only runs. Open Actions → **Deploy Texzora to Lightsail** → Run workflow → select the intended branch. Leave **Build images** and **Deploy** checked for a normal release. For preparation while awaiting a server snapshot, uncheck Deploy to build images only. You may later deploy the same commit with Build images unchecked after confirming all five images were published successfully.
 
 It verifies frontend lint/types/tests and backend tests against an isolated CI database, builds linux/amd64 images for the inspected x86_64 host on GitHub, publishes immutable commit-SHA tags, uploads only Texzora's Compose/scripts, then deploys `texzora-prod`. All image builds must succeed before deployment begins. The shared Lightsail server does not run npm or Maven builds.
 
@@ -161,3 +161,10 @@ This runs at the **server's** timezone; check it before scheduling. Copy backups
 `releases/current` and `releases/previous` record successful image tags. If an update fails, inspect Texzora status/logs first; partial service updates are possible. Pulling failure leaves running containers untouched. Schema changes may already have happened if API startup began. No automatic application or DB rollback is attempted. For a schema-compatible previous image, set `IMAGE_TAG` to `releases/previous` and run Compose up with the same project and file. Keep that tag in `.env` after recovery. Otherwise plan a Texzora-only DB restore with a maintenance window. Never restore MThreads or the entire instance just to roll back Texzora.
 
 Never run global pruning or `docker compose down -v` in this setup. Review disk use as image releases and backups accumulate.
+
+
+## Automatic main-branch releases
+
+Pushes to `main` trigger `.github/workflows/deploy-lightsail.yml`: checks must pass before images build; all image builds must succeed before production updates. The deployment concurrency group serializes releases without cancelling an in-progress deployment. Existing Texzora DB backup, strict SSH host verification, health checks and isolation from MThreads remain in place. Failed checks/builds leave the running release untouched. Check the Actions run after pushing; a push alone is not confirmation of a successful rollout.
+
+The base Caddyfile serves the three existing company/marketing/admin domains. `Caddyfile.pos.example` is an optional snippet for the nested restaurant wildcard, installed only after its operator-provided certificate and DNS are ready. Do not append it merely to release admin changes. Existing running proxy configuration is not automatically reloaded by normal app releases.

@@ -20,14 +20,5 @@ admin.texzora.cloud {
         header_up X-Real-IP {remote_host}
     }
 }
-# Operator-supplied wildcard certificate; stock Caddy has no DNS provider module.
-*.restaurantpos.texzora.cloud {
-    tls /etc/caddy/pos-tls/fullchain.pem /etc/caddy/pos-tls/privkey.pem
-    encode zstd gzip
-    reverse_proxy pos:3003 {
-        header_up Host {host}
-        header_up -X-Forwarded-Host
-        header_up X-Texzora-Client-IP {remote_host}
-        header_up X-Real-IP {remote_host}
-    }
-}
+# Optional POS wildcard routing is enabled separately after its certificate is ready.
+# See Caddyfile.pos.example. Admin/marketing deploys do not require that certificate.
