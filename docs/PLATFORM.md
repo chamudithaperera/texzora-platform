@@ -30,6 +30,8 @@ deployment/               Container build and example HTTPS ingress
 
 The initial checkout had an existing change to `apps/website/next-env.d.ts`. The new applications do not import or modify the main site's functional components. Next.js can regenerate `next-env.d.ts` during verification. Workspace scripts, lockfile and ignore rules were extended for the new packages. Generated Java `target/` files are excluded.
 
+The full added/modified source file inventory is in [FILE-MANIFEST.md](FILE-MANIFEST.md).
+
 ## Visual reference and reuse
 
 The supplied attachment contained the brief only, with no separate screenshot. The reference was therefore the actual website source and its saved `artifacts/texzora-solutions-gallery-desktop.jpg` screenshot. Shared styling follows Geist / Geist Mono, the original transparent Texzora wordmark and its exact crop, navy `#0b1e42`, primary `#2563eb`, gray `#f7f8fa` panels, quiet borders, 6–10px corners, tight headings, monospace uppercase labels, gentle movement and reduced-motion support. The existing site stays independent of the new small shared UI package. Muted operational text has stronger contrast for readability.
