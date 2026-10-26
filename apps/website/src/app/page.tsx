@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { ArrowRight, CheckCheck, Cloud, Combine, LockKeyhole, Sparkles, TrendingUp, Users } from "lucide-react";
 import { SolutionsGallery } from "@/components/solutions-gallery";
 import { Hero } from "@/components/hero";
@@ -30,7 +31,9 @@ const reasons = [
   { icon: Sparkles, title: "Simple to use.", text: "Clear screens and practical workflows help teams focus on their work, rather than learning complicated software." },
   { icon: LockKeyhole, title: "Built for your team.", text: "Our product direction includes role-based access, so each person has tools suited to their responsibilities." },
 ];
-export default function Home() {
+export default async function Home() {
+  // Evaluate contact availability using server runtime secrets, never Docker build secrets.
+  await connection();
   return (
     <>
       <Header darkHero />

@@ -1,0 +1,166 @@
+name: Deploy Texzora to Lightsail
+# First deployments are deliberately manual. Publishing this branch cannot restart production.
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the release to Lightsail (disable to build images only)
+        type: boolean
+        default: true
+      build_images:
+        description: Build images (disable only to deploy this commit's previously built images)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: texzora-lightsail-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: texzora_test
+          POSTGRES_USER: texzora
+          POSTGRES_PASSWORD: test-only-password
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U texzora" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: mvn -B -f services/platform/pom.xml verify
+        env:
+          TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/texzora_test
+          TEST_DATABASE_USER: texzora
+          TEST_DATABASE_PASSWORD: test-only-password
+      - name: Validate deployment files
+        run: |
+          bash -n deployment/preflight.sh deployment/deploy.sh deployment/backup.sh deployment/activate-https.sh
+          python3 deployment/test_deployment.py
+          DATABASE_PASSWORD=validation-only ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= GHCR_OWNER=validation IMAGE_TAG=${GITHUB_SHA} docker compose -p texzora-prod -f compose.prod.yml config --quiet
+  build:
+    if: ${{ inputs.build_images }}
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: website
+            context: .
+            dockerfile: deployment/frontend.Dockerfile
+            app: website
+          - image: restaurant
+            context: .
+            dockerfile: deployment/frontend.Dockerfile
+            app: restaurant-website
+          - image: admin
+            context: .
+            dockerfile: deployment/frontend.Dockerfile
+            app: admin
+          - image: api
+            context: services/platform
+            dockerfile: services/platform/Dockerfile
+            app: unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Lowercase registry namespace
+        id: registry
+        shell: bash
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          # Supports both Lightsail x86_64 and ARM instances.
+          platforms: linux/amd64,linux/arm64
+          tags: ghcr.io/${{ steps.registry.outputs.owner }}/texzora-${{ matrix.image }}:${{ github.sha }}
+          build-args: |
+            APP=${{ matrix.app }}
+            API_INTERNAL_URL=http://api:8080
+          cache-from: type=gha,scope=texzora-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=texzora-${{ matrix.image }}
+  deploy:
+    if: ${{ always() && inputs.deploy && needs.verify.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    needs: [verify, build]
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure verified SSH connection
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Set VPS_HOST}" "${VPS_USER:?Set VPS_USER}" "${VPS_SSH_KEY:?Set VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS}"
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "${VPS_PORT:-22}" =~ ^[0-9]+$ ]]
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/texzora
+          chmod 600 ~/.ssh/texzora
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host texzora-production
+            HostName $VPS_HOST
+            User $VPS_USER
+            Port ${VPS_PORT:-22}
+            IdentityFile ~/.ssh/texzora
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+          EOF
+          chmod 600 ~/.ssh/config
+      - name: Upload only Texzora deployment files
+        run: |
+          ssh texzora-production 'test -d /home/deploy/texzora && test "$(readlink -f /home/deploy/texzora)" = /home/deploy/texzora && mkdir -p /home/deploy/texzora/deployment && install -d -m 700 /home/deploy/texzora/.registry'
+          scp compose.prod.yml texzora-production:/home/deploy/texzora/compose.prod.yml
+          scp deployment/preflight.sh deployment/deploy.sh deployment/backup.sh deployment/activate-https.sh deployment/Caddyfile texzora-production:/home/deploy/texzora/deployment/
+      - name: Authenticate private image pulls with temporary workflow credentials
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: printf '%s' "$GHCR_TOKEN" | ssh texzora-production "docker --config /home/deploy/texzora/.registry login ghcr.io -u '$GHCR_USER' --password-stdin"
+      - name: Deploy only texzora-prod
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: ssh texzora-production "bash /home/deploy/texzora/deployment/deploy.sh '$RELEASE_SHA'"
+      - name: Remove temporary registry credentials
+        if: always()
+        run: ssh texzora-production 'rm -f /home/deploy/texzora/.registry/config.json'
+      - name: Remove temporary SSH key
+        if: always()
+        run: rm -f ~/.ssh/texzora

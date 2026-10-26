@@ -1,0 +1,22 @@
+# This proxy serves Texzora only. Certificate storage persists in Texzora volumes.
+texzora.cloud {
+    encode zstd gzip
+    reverse_proxy website:3000 {
+        header_up X-Texzora-Client-IP {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+}
+restaurantpos.texzora.cloud {
+    encode zstd gzip
+    reverse_proxy restaurant:3001 {
+        header_up X-Texzora-Client-IP {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+}
+admin.texzora.cloud {
+    encode zstd gzip
+    reverse_proxy admin:3002 {
+        header_up X-Texzora-Client-IP {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+}

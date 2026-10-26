@@ -1,6 +1,6 @@
 # TexZora Platform
 
-The TexZora Cloud corporate website, built with Next.js App Router, TypeScript, Tailwind CSS 4, Geist and Lucide. This repository is an npm workspace; the only implemented application is `apps/website`. Future admin, restaurant marketing, tenant POS and backend applications can be added as separate workspaces without changing this website.
+The TexZora Cloud corporate website, built with Next.js App Router, TypeScript, Tailwind CSS 4, Geist and Lucide. This repository is an npm workspace; implemented applications include `apps/website`, `apps/restaurant-website`, `apps/admin`, and the Spring Boot API in `services/platform`. The tenant POS application is still future work.
 
 ## Local development
 
@@ -52,7 +52,7 @@ Set in `apps/website/.env.local` locally, or your hosting environment:
 | `TRUST_PROXY`                                         | `true` only behind infrastructure that overwrites forwarding headers.                             |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional shared rate limiter for serverless/multiple instances.                                   |
 
-The homepage checks configuration during static generation. **Rebuild/redeploy after changing the delivery variables** so the visible form setup state updates. Secrets remain server-only. `NEXT_PUBLIC_RESTAURANT_URL` is the only public environment value.
+The homepage checks contact configuration at request time, so delivery secrets can be supplied when the Docker container starts. Recreate the website container after changing runtime variables. Secrets remain server-only. `NEXT_PUBLIC_RESTAURANT_URL` is the only public environment value.
 
 The endpoint validates the same Zod schema as the client, rejects honeypots, bounds body size to 16 KB including streamed bodies, checks browser origins and limits submissions to five per 15 minutes. Without Redis, limits are per process and reset on restart; with `TRUST_PROXY=false`, requests share a conservative common bucket. For public production, configure shared Redis and a trusted proxy. Redis errors fail closed. Hashed IP counters expire after 15 minutes. Logs do not include enquiry details or credentials.
 
@@ -85,3 +85,7 @@ See [VERIFICATION.md](VERIFICATION.md) for the recorded checks and browser findi
 ## Restaurant POS and platform administration
 
 The new restaurant marketing website, administrator application and Spring/PostgreSQL service are documented in [docs/PLATFORM.md](docs/PLATFORM.md). See [docs/PLATFORM-VERIFICATION.md](docs/PLATFORM-VERIFICATION.md) for checks and responsive browser captures. The original website remains the default `npm run dev` target.
+
+## AWS Lightsail alongside MThreads
+
+See [deployment/LIGHTSAIL.md](deployment/LIGHTSAIL.md) for the isolated `texzora-prod` stack, GitHub Actions deployment, backups, domain routing, and operator setup. The production workflow is manual until the initial server and DNS checks are complete.

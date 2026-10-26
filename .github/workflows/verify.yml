@@ -33,3 +33,5 @@ jobs:
           TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/texzora_test
           TEST_DATABASE_USER: texzora
           TEST_DATABASE_PASSWORD: test-only-password
+
+      - run: python3 deployment/test_deployment.py
