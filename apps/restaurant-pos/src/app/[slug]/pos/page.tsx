@@ -226,16 +226,23 @@ export default function SalesPos() {
   // POS Operational state
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orderType, setOrderType] = useState("Dine in");
-  const [table, setTable] = useState(() => {
-    const saved = getStoredInit<TableRecord[]>(slug, "tables", []);
-    return saved[0]?.name || "Table 01";
-  });
+  const [table, setTable] = useState(""); // Default empty — optional for Dine In
   const [menuSearch, setMenuSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [discountPercent, setDiscountPercent] = useState(0);
   const [serviceRate, setServiceRate] = useState(10);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [tenderedInput, setTenderedInput] = useState("");
+
+  // Card payment extra fields
+  const [cardBank, setCardBank] = useState("");
+  const [cardLast8, setCardLast8] = useState("");
+
+  // Split payment state
+  const [splitCashAmount, setSplitCashAmount] = useState("");
+  const [splitCardAmount, setSplitCardAmount] = useState("");
+  const [splitCardBank, setSplitCardBank] = useState("");
+  const [splitCardLast8, setSplitCardLast8] = useState("");
 
   // Dynamic user-created collections
   const [orders, setOrders] = useState<OrderRecord[]>(() => getStoredInit(slug, "orders", []));
@@ -479,29 +486,51 @@ export default function SalesPos() {
       return;
     }
     setTenderedInput(String(grandTotal));
+    setCardBank("");
+    setCardLast8("");
+    setSplitCashAmount(String(Math.floor(grandTotal / 2)));
+    setSplitCardAmount(String(grandTotal - Math.floor(grandTotal / 2)));
+    setSplitCardBank("");
+    setSplitCardLast8("");
     setActiveModal("checkout");
   };
 
   const completeSale = async () => {
-    const tendered = Number(tenderedInput) || grandTotal;
-    if (paymentMethod === "Cash" && tendered < grandTotal) {
-      showToast("Received cash is less than the order total.");
-      return;
+    if (paymentMethod === "Cash") {
+      const tendered = Number(tenderedInput) || 0;
+      if (tendered < grandTotal) {
+        showToast("Received cash is less than the order total.");
+        return;
+      }
+    }
+    if (paymentMethod === "Split") {
+      const cashAmt = Number(splitCashAmount) || 0;
+      const cardAmt = Number(splitCardAmount) || 0;
+      if (cashAmt + cardAmt < grandTotal) {
+        showToast("Split total must cover the full order amount.");
+        return;
+      }
     }
 
     setBusy(true);
+    const tendered = paymentMethod === "Cash"
+      ? Number(tenderedInput) || grandTotal
+      : paymentMethod === "Split"
+        ? (Number(splitCashAmount) || 0) + (Number(splitCardAmount) || 0)
+        : grandTotal;
+
     const newId = `#PP-${1001 + orders.length}`;
     const newOrder: OrderRecord = {
       id: newId,
       customer: "Walk-in Customer",
-      table: orderType === "Dine in" ? (table || "Table 01") : orderType,
+      table: orderType === "Dine in" ? (table || "No table") : orderType,
       items: cart.map((i) => `${i.qty}× ${i.name}`).join(", "),
       total: grandTotal,
       type: orderType,
       status: "Paid",
       time: "Just now",
       tendered,
-      change: tendered - grandTotal,
+      change: paymentMethod === "Cash" ? tendered - grandTotal : 0,
       cartSnapshot: [...cart],
     };
 
@@ -577,13 +606,14 @@ export default function SalesPos() {
       {/* Sidebar Navigation */}
       <aside className={`sidebar ${sidebarOpen ? "open" : ""}`} id="sidebar">
         <div className="brand-wrap">
-          <div className="brand-mark">T.</div>
-          <div>
-            <div className="brand-name">
-              Texzora<span>POS</span>
-            </div>
-            <div className="brand-cap">RESTAURANT OS</div>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/texzora-cloud-wordmark.png"
+            alt="Texzora POS"
+            className="sidebar-logo"
+            style={{ height: "28px", objectFit: "contain", maxWidth: "140px" }}
+          />
+          <div className="brand-cap" style={{ marginTop: "2px", fontSize: "9px", letterSpacing: "3px", color: "#94a3b8" }}>RESTAURANT OS</div>
         </div>
 
         <div className="restaurant-mini" onClick={() => navigate("settings")}>
@@ -1111,13 +1141,14 @@ export default function SalesPos() {
                       </div>
 
                       {orderType === "Dine in" && (
-                        <div style={{ display: "flex", gap: "8px" }}>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                           {tablesList.length > 0 ? (
                             <select
-                              style={{ width: "140px" }}
+                              style={{ width: "160px" }}
                               value={table}
                               onChange={(e) => setTable(e.target.value)}
                             >
+                              <option value="">— No table selected —</option>
                               {tablesList.map((tb) => (
                                 <option key={tb.name} value={tb.name}>
                                   {tb.name}
@@ -1125,9 +1156,12 @@ export default function SalesPos() {
                               ))}
                             </select>
                           ) : (
-                            <button className="btn btn-sm" onClick={() => setActiveModal("add-table")}>
-                              + Add Dining Table
-                            </button>
+                            <>
+                              <span style={{ fontSize: "12px", color: "var(--muted)" }}>No tables configured</span>
+                              <button className="btn btn-sm" onClick={() => setActiveModal("add-table")}>
+                                + Add Table
+                              </button>
+                            </>
                           )}
                         </div>
                       )}
@@ -1239,7 +1273,7 @@ export default function SalesPos() {
                         <span className="pill">{cart.reduce((n, i) => n + i.qty, 0)} items</span>
                       </div>
                       <div className="card-sub">
-                        {orderType} · {orderType === "Dine in" ? (table || "Table") : "Walk-in"}
+                        {orderType} · {orderType === "Dine in" ? (table || "No table") : "Walk-in"}
                       </div>
                     </div>
                     <button className="icon-btn" onClick={clearCart} title="Clear cart">
@@ -3618,54 +3652,190 @@ export default function SalesPos() {
       {/* 4. Checkout Modal */}
       {activeModal === "checkout" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
-          <div className="modal">
+          <div className="modal" style={{ maxWidth: "520px" }}>
             <div className="modal-head">
               <div>
                 <h2>Complete Payment</h2>
-                <div className="card-sub">Record settlement for Order · {cart.length} items</div>
+                <div className="card-sub">Order · {cart.length} item{cart.length !== 1 ? "s" : ""} · {orderType}{table ? ` · ${table}` : ""}</div>
               </div>
               <button className="icon-btn" onClick={() => setActiveModal(null)}>
                 <Ico name="close" />
               </button>
             </div>
-            <div
-              className="info-strip"
-              style={{ fontSize: "14px", display: "flex", justifyContent: "space-between" }}
-            >
-              <b>Amount Due</b>
-              <strong style={{ fontSize: "17px" }}>{money(grandTotal)}</strong>
+
+            {/* Amount due banner */}
+            <div style={{ background: "var(--brand)", color: "#fff", borderRadius: "10px", padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px" }}>
+              <span style={{ fontSize: "13px", opacity: 0.85 }}>Total Amount Due</span>
+              <strong style={{ fontSize: "22px", letterSpacing: "-0.5px" }}>{money(grandTotal)}</strong>
             </div>
-            <div className="field" style={{ marginTop: "16px" }}>
+
+            {/* Payment method chips */}
+            <div className="field">
               <label>Payment Method</label>
-              <div className="chip-row">
+              <div className="chip-row" style={{ marginTop: "8px" }}>
                 {["Cash", "Card", "Split"].map((m) => (
                   <button
                     key={m}
                     className={`chip ${paymentMethod === m ? "active" : ""}`}
                     onClick={() => setPaymentMethod(m)}
+                    style={{ flex: 1, justifyContent: "center" }}
                   >
-                    {m}
+                    <Ico name={m === "Cash" ? "receipt" : m === "Card" ? "card" : "list"} size={13} />
+                    &nbsp;{m}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="field" style={{ marginTop: "16px" }}>
-              <label>Amount Received (LKR)</label>
-              <input
-                className="input"
-                type="number"
-                value={tenderedInput}
-                onChange={(e) => setTenderedInput(e.target.value)}
-              />
-            </div>
+
+            {/* === CASH PAYMENT === */}
             {paymentMethod === "Cash" && (
-              <div className="kv" style={{ marginTop: "12px" }}>
-                <span>Change to return:</span>
-                <strong style={{ color: "var(--brand)" }}>
-                  {money(Math.max(0, (Number(tenderedInput) || 0) - grandTotal))}
-                </strong>
+              <div style={{ marginTop: "16px" }}>
+                <div className="field">
+                  <label>Customer Gives (LKR)</label>
+                  <input
+                    className="input"
+                    type="number"
+                    placeholder={String(grandTotal)}
+                    value={tenderedInput}
+                    onChange={(e) => setTenderedInput(e.target.value)}
+                    style={{ fontSize: "16px", fontWeight: 600 }}
+                  />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "12px" }}>
+                  <div style={{ background: "var(--brand-soft)", borderRadius: "10px", padding: "12px 14px" }}>
+                    <div style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "4px" }}>Customer Gives</div>
+                    <strong style={{ fontSize: "16px", color: "var(--brand)" }}>{money(Number(tenderedInput) || 0)}</strong>
+                  </div>
+                  <div style={{ background: (Number(tenderedInput) || 0) >= grandTotal ? "#ecfdf5" : "#fef2f2", borderRadius: "10px", padding: "12px 14px" }}>
+                    <div style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "4px" }}>Balance / Change</div>
+                    <strong style={{ fontSize: "16px", color: (Number(tenderedInput) || 0) >= grandTotal ? "var(--green)" : "#ef4444" }}>
+                      {(Number(tenderedInput) || 0) >= grandTotal
+                        ? money((Number(tenderedInput) || 0) - grandTotal)
+                        : `- ${money(grandTotal - (Number(tenderedInput) || 0))}`}
+                    </strong>
+                  </div>
+                </div>
+                {/* Quick cash buttons */}
+                <div style={{ display: "flex", gap: "6px", marginTop: "10px", flexWrap: "wrap" }}>
+                  {[grandTotal, Math.ceil(grandTotal / 100) * 100, Math.ceil(grandTotal / 500) * 500, Math.ceil(grandTotal / 1000) * 1000].filter((v, i, a) => a.indexOf(v) === i).map((amt) => (
+                    <button key={amt} className="btn btn-sm" onClick={() => setTenderedInput(String(amt))} style={{ fontSize: "11px" }}>
+                      {money(amt)}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
+
+            {/* === CARD PAYMENT === */}
+            {paymentMethod === "Card" && (
+              <div style={{ marginTop: "16px" }}>
+                <div className="info-strip" style={{ marginBottom: "14px" }}>
+                  <Ico name="card" size={15} /> Card payment of <strong>&nbsp;{money(grandTotal)}</strong>&nbsp;will be processed
+                </div>
+                <div className="form-grid">
+                  <div className="field">
+                    <label>Bank Name</label>
+                    <select
+                      className="input"
+                      value={cardBank}
+                      onChange={(e) => setCardBank(e.target.value)}
+                    >
+                      <option value="">— Select Bank —</option>
+                      {["Commercial Bank", "Hatton National Bank", "People's Bank", "Bank of Ceylon", "Sampath Bank", "Seylan Bank", "DFCC Bank", "NTB", "Pan Asia Bank", "Nations Trust Bank", "Other"].map((b) => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>Card Last 8 Digits</label>
+                    <input
+                      className="input"
+                      type="text"
+                      maxLength={8}
+                      placeholder="XXXX XXXX"
+                      value={cardLast8}
+                      onChange={(e) => setCardLast8(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* === SPLIT PAYMENT === */}
+            {paymentMethod === "Split" && (
+              <div style={{ marginTop: "16px" }}>
+                <div className="info-strip" style={{ marginBottom: "14px" }}>
+                  <Ico name="list" size={15} /> Split the bill between cash and card payments
+                </div>
+                <div style={{ background: "var(--brand-soft)", borderRadius: "10px", padding: "14px", marginBottom: "14px", display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ fontSize: "12px", color: "var(--muted)" }}>Remaining to assign</span>
+                  <strong style={{ color: (Number(splitCashAmount) || 0) + (Number(splitCardAmount) || 0) >= grandTotal ? "var(--green)" : "var(--brand)" }}>
+                    {(Number(splitCashAmount) || 0) + (Number(splitCardAmount) || 0) >= grandTotal
+                      ? "✓ Fully covered"
+                      : money(grandTotal - (Number(splitCashAmount) || 0) - (Number(splitCardAmount) || 0)) + " remaining"}
+                  </strong>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: "12px", marginBottom: "8px", display: "flex", gap: "6px", alignItems: "center" }}>
+                      <Ico name="receipt" size={13} /> Cash Portion
+                    </div>
+                    <div className="field" style={{ margin: 0 }}>
+                      <label>Amount (LKR)</label>
+                      <input
+                        className="input"
+                        type="number"
+                        placeholder="0"
+                        value={splitCashAmount}
+                        onChange={(e) => setSplitCashAmount(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: "12px", marginBottom: "8px", display: "flex", gap: "6px", alignItems: "center" }}>
+                      <Ico name="card" size={13} /> Card Portion
+                    </div>
+                    <div className="field" style={{ margin: 0 }}>
+                      <label>Amount (LKR)</label>
+                      <input
+                        className="input"
+                        type="number"
+                        placeholder="0"
+                        value={splitCardAmount}
+                        onChange={(e) => setSplitCardAmount(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginTop: "10px" }}>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label>Card Bank</label>
+                    <select
+                      className="input"
+                      value={splitCardBank}
+                      onChange={(e) => setSplitCardBank(e.target.value)}
+                    >
+                      <option value="">— Select Bank —</option>
+                      {["Commercial Bank", "Hatton National Bank", "People's Bank", "Bank of Ceylon", "Sampath Bank", "Seylan Bank", "DFCC Bank", "NTB", "Pan Asia Bank", "Nations Trust Bank", "Other"].map((b) => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label>Card Last 8 Digits</label>
+                    <input
+                      className="input"
+                      type="text"
+                      maxLength={8}
+                      placeholder="XXXX XXXX"
+                      value={splitCardLast8}
+                      onChange={(e) => setSplitCardLast8(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="modal-footer">
               <button className="btn" onClick={() => setActiveModal(null)}>
                 Cancel
