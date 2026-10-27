@@ -869,6 +869,24 @@ class PlatformIntegrationTest {
   Map<String,Object> menuItem(UUID category,String price,long version) {
     return Map.of("categoryId",category,"name","Coffee","description","Fresh coffee","price",price,"available",true,"archived",false,"version",version);
   }
+  @Test void posMenuPersistsFoodIconAcrossCreateEditAndReload() throws Exception {
+    var f=posFixture("pizzapalace");
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","archived",false,"version",0)).get("id").asText());
+    var input=new HashMap<String,Object>(menuItem(category,"19.99",0));
+    String icon="https://api.iconify.design/emojione/hamburger.svg";
+    input.put("iconUrl",icon);
+    var item=posJson(f,"POST","menu/items",input);
+    assertEquals(icon,item.get("iconUrl").asText());
+    assertEquals(icon,db.queryForObject("select icon_url from pos_item where id=?",String.class,UUID.fromString(item.get("id").asText())));
+    assertEquals(icon,posJson(f,"GET","menu",null).get("items").get(0).get("iconUrl").asText());
+    String fallback="data:image/svg+xml;base64,PHN2Zy8+";
+    input.put("iconUrl",fallback);
+    var edited=posJson(f,"PUT","menu/items/"+item.get("id").asText(),input);
+    assertEquals(fallback,edited.get("iconUrl").asText());
+    assertEquals(fallback,posJson(f,"GET","menu",null).get("items").get(0).get("iconUrl").asText());
+    posJson(f,"PUT","menu/items/"+item.get("id").asText(),menuItem(category,"20.00",1));
+    assertEquals(fallback,posJson(f,"GET","menu",null).get("items").get(0).get("iconUrl").asText());
+  }
   @Test void posCashSaleSnapshotsChargesAndRetriesAtomically() throws Exception {
     var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
     var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Drinks","archived",false,"version",0)).get("id").asText());

@@ -19,7 +19,7 @@ public class PosSalesService {
   private final ObjectMapper json; private final Secrets secrets;
   public PosSalesService(PosAccess access,JdbcTemplate db,AuditService audit,ObjectMapper json,Secrets secrets) { this.access=access;this.db=db;this.audit=audit;this.json=json;this.secrets=secrets; }
   public record CategoryInput(@NotBlank @Size(max=100) String name,boolean archived,@Min(0) long version) {}
-  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,boolean available,boolean archived,@Min(0) long version) {}
+  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,@Size(max=10000) String iconUrl,boolean available,boolean archived,@Min(0) long version) {}
   public record SettingsInput(@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal taxRate,@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal serviceRate,@Min(0) long version) {}
   public record LineInput(@NotNull UUID itemId,@Min(1) @Max(999) int quantity,@Min(0) long version) {}
   public record QuoteInput(@NotEmpty @Size(max=100) List<@Valid LineInput> lines,@Min(0) long settingsVersion) {}
@@ -38,7 +38,7 @@ public class PosSalesService {
     var rows=db.queryForList(sql,args);if(rows.size()!=1)throw new Problem(404,"Record not found.");return rows.get(0);
   }
   private static final String CATEGORY="select id,name,archived,version from pos_category where tenant_id=?";
-  private static final String ITEM="select id,category_id as \"categoryId\",name,description,price::text as price,available,archived,version from pos_item where tenant_id=?";
+  private static final String ITEM="select id,category_id as \"categoryId\",name,description,icon_url as \"iconUrl\",price::text as price,available,archived,version from pos_item where tenant_id=?";
   private Map<String,Object> settings(UUID tenant) { return one("select tax_rate::text as \"taxRate\",service_rate::text as \"serviceRate\",version from pos_settings where tenant_id=?",tenant); }
   public Object menu(HttpServletRequest req,String slug,String principal) {
     var s=scope(req,slug,principal);return Map.of("categories",db.queryForList(CATEGORY+" order by name,id",s.tenant.id),"items",db.queryForList(ITEM+" order by name,id",s.tenant.id));
@@ -52,8 +52,8 @@ public class PosSalesService {
   public Object item(HttpServletRequest req,String slug,String principal,UUID id,ItemInput in) {
     var s=scope(req,slug,principal);
     one(CATEGORY+" and id=? for share",s.tenant.id,in.categoryId);
-    if(id==null){id=UUID.randomUUID();db.update("insert into pos_item(id,tenant_id,category_id,name,description,price,available,archived) values (?,?,?,?,?,?,?,?)",id,s.tenant.id,in.categoryId,in.name.trim(),in.description.trim(),in.price,in.available,in.archived);}
-    else if(db.update("update pos_item set category_id=?,name=?,description=?,price=?,available=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.categoryId,in.name.trim(),in.description.trim(),in.price,in.available,in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Item changed or unavailable. Reload and try again.");
+    if(id==null){id=UUID.randomUUID();db.update("insert into pos_item(id,tenant_id,category_id,name,description,price,icon_url,available,archived) values (?,?,?,?,?,?,?,?,?)",id,s.tenant.id,in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,in.available,in.archived);}
+    else if(db.update("update pos_item set category_id=?,name=?,description=?,price=?,icon_url=coalesce(?,icon_url),available=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,in.available,in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Item changed or unavailable. Reload and try again.");
     audit.record("POS Item Updated",s.tenant.id,id.toString());return one(ITEM+" and id=?",s.tenant.id,id);
   }
   public Object settings(HttpServletRequest req,String slug,String principal){return settings(scope(req,slug,principal).tenant.id);}

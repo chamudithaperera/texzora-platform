@@ -1988,3 +1988,13 @@ textarea {
     padding: 0;
   }
 }
+
+.food-icon-picker { display: flex; flex-direction: column; gap: 10px; }
+.food-icon-status, .food-icon-picker small { font-size: 12px; color: var(--muted, #64748b); }
+.food-icon-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; max-height: 240px; overflow-y: auto; }
+.food-icon-option { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: white; color: #334155; cursor: pointer; text-align: left; }
+.food-icon-option img, .food-icon-selected img { font-size: 32px; flex-shrink: 0; }
+.food-icon-option span { font-size: 12px; text-transform: capitalize; }
+.food-icon-option[aria-pressed="true"] { border-color: #2563eb; background: #eff6ff; }
+.food-icon-option:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.food-icon-selected { display: flex; align-items: center; gap: 8px; font-size: 12px; }

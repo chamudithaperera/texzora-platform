@@ -4,6 +4,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import { FoodIcon, FoodIconPicker } from "@/components/food-icon-picker";
+import { DEFAULT_FOOD_ICON } from "@/lib/food-icons";
+
 type Category = {
   id: string;
   name: string;
@@ -20,6 +23,7 @@ type Item = {
   available: boolean;
   archived: boolean;
   version: number;
+  iconUrl?: string;
   emoji?: string;
   color?: string;
   cost?: number;
@@ -39,6 +43,7 @@ type CartItem = {
   price: number;
   qty: number;
   color?: string;
+  iconUrl?: string;
   emoji?: string;
   modifiers: { label: string; price: number }[];
 };
@@ -282,7 +287,7 @@ export default function SalesPos() {
   const [formPrice, setFormPrice] = useState(0);
   const [formCost, setFormCost] = useState(0);
   const [formSku, setFormSku] = useState("");
-  const [formEmoji, setFormEmoji] = useState("🍕");
+  const [formEmoji, setFormEmoji] = useState(DEFAULT_FOOD_ICON);
   const [formStatus, setFormStatus] = useState("Available");
   const [formIngredients, setFormIngredients] = useState<{ name: string; qty: number; unit: string }[]>([]);
   const [formModifiers, setFormModifiers] = useState<string[]>([]);
@@ -390,7 +395,7 @@ export default function SalesPos() {
           setProducts(
             menuData.items.map((it: Item) => ({
               ...it,
-              emoji: it.emoji || "🍽️",
+              emoji: it.iconUrl || it.emoji || DEFAULT_FOOD_ICON,
               color: it.color || "#eff6ff",
               cost: it.cost || Math.round(Number(it.price) * 0.35),
               stock: it.available ? "Available" : "Unavailable",
@@ -450,7 +455,7 @@ export default function SalesPos() {
           price: linePrice,
           qty: 1,
           color: product.color || "#eff6ff",
-          emoji: product.emoji || "🍽️",
+          emoji: product.iconUrl || product.emoji || DEFAULT_FOOD_ICON,
           modifiers,
         },
       ];
@@ -661,7 +666,7 @@ export default function SalesPos() {
             setFormPrice(0);
             setFormCost(0);
             setFormSku("");
-            setFormEmoji("🍕");
+            setFormEmoji(DEFAULT_FOOD_ICON);
             setFormStatus("Available");
             setFormIngredients([]);
             setFormModifiers([]);
@@ -1217,7 +1222,7 @@ export default function SalesPos() {
                               }}
                             >
                               <div className="food-visual" style={{ background: p.color || "#eff6ff" }}>
-                                <span>{p.emoji || "🍽️"}</span>
+                                <span><FoodIcon value={p.iconUrl || p.emoji} /></span>
                               </div>
                               <b>{p.name}</b>
                               <small>
@@ -1286,7 +1291,7 @@ export default function SalesPos() {
                       cart.map((it, idx) => (
                         <div key={`${it.id}-${idx}`} className="cart-item">
                           <div className="mini-circle" style={{ background: it.color }}>
-                            {it.emoji}
+                            <FoodIcon value={it.iconUrl || it.emoji} />
                           </div>
                           <div className="cart-info">
                             <div className="cart-name">{it.name}</div>
@@ -1554,7 +1559,7 @@ export default function SalesPos() {
                       setFormPrice(0);
                       setFormCost(0);
                       setFormSku("");
-                      setFormEmoji("🍕");
+                      setFormEmoji(DEFAULT_FOOD_ICON);
                       setFormStatus("Available");
                       setFormIngredients([]);
                       setFormModifiers([]);
@@ -1665,7 +1670,7 @@ export default function SalesPos() {
                               <td>
                                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                                   <div className="mini-circle" style={{ background: p.color || "#eff6ff" }}>
-                                    {p.emoji || "🍽️"}
+                                    <FoodIcon value={p.iconUrl || p.emoji} />
                                   </div>
                                   <div>
                                     <strong>{p.name}</strong>
@@ -1699,6 +1704,7 @@ export default function SalesPos() {
                                           name: p.name,
                                           description: p.description,
                                           price: String(p.price),
+                                          iconUrl: p.iconUrl,
                                           available: nextAvailable,
                                           archived: p.archived,
                                           version: p.version,
@@ -1709,7 +1715,7 @@ export default function SalesPos() {
                                     }
                                     const updated = products.map((item) =>
                                       item.id === p.id
-                                        ? { ...item, stock: nextStock, available: nextAvailable }
+                                        ? { ...item, stock: nextStock, available: nextAvailable, version: item.version + 1 }
                                         : item
                                     );
                                     setProducts(updated);
@@ -1736,7 +1742,7 @@ export default function SalesPos() {
                                       setFormPrice(Number(p.price));
                                       setFormCost(p.cost || 0);
                                       setFormSku(p.sku || "");
-                                      setFormEmoji(p.emoji || "🍕");
+                                      setFormEmoji(p.iconUrl || p.emoji || DEFAULT_FOOD_ICON);
                                       setFormStatus(p.stock || "Available");
                                       navigate("menu-add");
                                     }}
@@ -1835,21 +1841,23 @@ export default function SalesPos() {
                                   name: formName,
                                   description: formDesc,
                                   price: String(formPrice),
+                                  iconUrl: formEmoji,
                                   available: formStatus === "Available",
                                   archived: false,
-                                  version: 1,
+                                  version: products.find(item => item.id === editingItemId)?.version ?? 0,
                                 },
                                 "PUT"
                               );
                             }
-                          } catch {
-                            // Local fallback
+                          } catch (error) {
+                            throw error;
                           }
 
                           const updatedProducts = products.map((it) =>
                             it.id === editingItemId
                               ? {
                                   ...it,
+                                  version: it.version + 1,
                                   name: formName,
                                   categoryId: targetCategoryId,
                                   description: formDesc,
@@ -1857,6 +1865,7 @@ export default function SalesPos() {
                                   cost: formCost,
                                   sku: formSku,
                                   emoji: formEmoji,
+                            iconUrl: formEmoji,
                                   stock: formStatus,
                                   available: formStatus === "Available",
                                 }
@@ -1874,11 +1883,12 @@ export default function SalesPos() {
                                 name: formName,
                                 description: formDesc,
                                 price: String(formPrice),
+                                  iconUrl: formEmoji,
                                 available: formStatus === "Available",
                               });
                             }
-                          } catch {
-                            // Local fallback
+                          } catch (error) {
+                            throw error;
                           }
 
                           const newItem: Item = createdItem || {
@@ -1890,6 +1900,7 @@ export default function SalesPos() {
                             cost: formCost,
                             sku: formSku || `SKU-${Date.now().toString().slice(-4)}`,
                             emoji: formEmoji,
+                            iconUrl: formEmoji,
                             color: "#eff6ff",
                             stock: formStatus,
                             available: formStatus === "Available",
@@ -1969,12 +1980,8 @@ export default function SalesPos() {
                         />
                       </div>
                       <div className="field">
-                        <label>Food icon</label>
-                        <select value={formEmoji} onChange={(e) => setFormEmoji(e.target.value)}>
-                          {["🍕", "🍔", "🥤", "🍟", "🥗", "🍰", "☕", "🥪", "🍛", "🍜", "🥟", "🍹"].map((e) => (
-                            <option key={e} value={e}>{e}</option>
-                          ))}
-                        </select>
+                        <label htmlFor="food-icon-search">Food icon</label>
+                        <FoodIconPicker key={editingItemId || "new"} value={formEmoji} onChange={setFormEmoji} />
                       </div>
                     </div>
                   </section>
@@ -2173,7 +2180,7 @@ export default function SalesPos() {
                     <div className="card-title" style={{ marginBottom: "12px" }}>
                       Live POS Preview
                     </div>
-                    <div className="food-preview">{formEmoji}</div>
+                    <div className="food-preview"><FoodIcon value={formEmoji} /></div>
                     <div className="row between">
                       <div>
                         <div className="section-heading">{formName || "Untitled Item"}</div>
@@ -3485,7 +3492,7 @@ export default function SalesPos() {
             <div className="row" style={{ alignItems: "flex-start", gap: "16px" }}>
               <div style={{ width: "130px", flexShrink: 0 }}>
                 <div className="food-visual" style={{ background: modalItem.color || "#eff6ff" }}>
-                  <span>{modalItem.emoji || "🍽️"}</span>
+                  <span><FoodIcon value={modalItem.iconUrl || modalItem.emoji} /></span>
                 </div>
               </div>
               <div style={{ flex: 1 }}>
