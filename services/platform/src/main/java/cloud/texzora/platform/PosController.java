@@ -99,7 +99,7 @@ public class PosController {
   public Map<String,Object> me(@PathVariable String slug, HttpServletRequest req, Authentication auth) {
     var t=access.tenant(req, slug); var o=access.member(t,auth.getName());
     var branches=em.createQuery("select b from Branch b where b.tenantId=:tenant",Branch.class).setParameter("tenant",t.id).getResultList();
-    return Map.of("username",o.username,"restaurantName",t.restaurantName,"role","OWNER","branches",branches);
+    return Map.of("username",o.username,"restaurantName",t.restaurantName,"role","OWNER","logo",t.logoData==null?"":t.logoData,"branches",branches);
   }
   @PostMapping("/auth/logout")
   public Map<String,Boolean> logout(@PathVariable String slug, HttpServletRequest req, Authentication auth) {

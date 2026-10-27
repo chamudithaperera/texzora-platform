@@ -1000,6 +1000,39 @@ class PlatformIntegrationTest {
     assertEquals("Sausage",saved.get("lines").get(2).get("addOns").get(0).get("name").asText());
     assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
   }
+  @Test void posDashboardAggregatesSavedSalesByBranchLocalDayAndOrderType() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    var zone=ZoneId.of("Asia/Colombo");var today=LocalDate.now(zone);var monday=today.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    UUID second=UUID.randomUUID();db.update("insert into branch(id,created_at,tenant_id,name,address) values (?,now(),?,'Second','Test')",second,f.tenant);
+    String endpoint="branches/"+f.branch+"/dashboard";
+    var empty=posJson(f,"GET",endpoint,null);assertEquals(7,empty.get("dailySales").size());assertEquals("0.00",empty.get("todayTotals").get("total").asText());
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","archived",false,"version",0)).get("id").asText());
+    var item=posJson(f,"POST","menu/items",menuItem(category,"10.00",0));
+    String[] types={"DINE_IN","TAKEAWAY","DELIVERY","COUNTER","COUNTER"};
+    var dates=List.of(today.atStartOfDay(zone).toInstant(),today.atTime(23,59,59).atZone(zone).toInstant(),monday.atStartOfDay(zone).toInstant(),monday.atStartOfDay(zone).toInstant().minusSeconds(1),today.plusDays(1).atStartOfDay(zone).toInstant());
+    for(int i=0;i<types.length;i++) {
+      var quote=Map.of("lines",List.of(Map.of("itemId",item.get("id").asText(),"quantity",i+1,"version",0)),"settingsVersion",0);
+      var payment=Map.of("quote",quote,"expectedTotal",String.valueOf((i+1)*10),"tendered","100","orderType",types[i]);
+      var sale=json.readTree(mvc.perform(posCall(f,"POST","branches/"+f.branch+"/sales",payment).header("Idempotency-Key",UUID.randomUUID())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+      assertEquals(types[i],sale.get("orderType").asText());
+      db.update("update pos_sale set created_at=? where id=?",java.sql.Timestamp.from(dates.get(i)),UUID.fromString(sale.get("id").asText()));
+    }
+    var result=posJson(f,"GET",endpoint,null);
+    assertEquals(monday.toString(),result.get("weekStart").asText());assertEquals("Asia/Colombo",result.get("timeZone").asText());
+    boolean isMonday=today.equals(monday);
+    assertEquals(isMonday?3:2,result.get("todayTotals").get("orderCount").asInt());
+    assertEquals(isMonday?"60.00":"30.00",result.get("todayTotals").get("total").asText());
+    assertEquals(isMonday?"20.00":"15.00",result.get("todayTotals").get("averageOrderValue").asText());
+    assertEquals(1,result.get("orderTypes").get(0).get("orderCount").asInt());assertEquals(1,result.get("orderTypes").get(1).get("orderCount").asInt());assertEquals(0,result.get("orderTypes").get(3).get("orderCount").asInt());
+    var weekly=java.math.BigDecimal.ZERO;for(var day:result.get("dailySales"))weekly=weekly.add(new java.math.BigDecimal(day.get("total").asText()));
+    assertEquals(new java.math.BigDecimal("60.00"),weekly);
+    assertEquals(0,posJson(f,"GET","branches/"+second+"/dashboard",null).get("todayTotals").get("orderCount").asInt());
+    mvc.perform(posCall(other,"GET",endpoint,null)).andExpect(status().isNotFound());
+    var branchPayment=Map.of("quote",Map.of("lines",List.of(Map.of("itemId",item.get("id").asText(),"quantity",1,"version",0)),"settingsVersion",0),"expectedTotal","10","tendered","10");
+    mvc.perform(posCall(f,"POST","branches/"+second+"/sales",branchPayment).header("Idempotency-Key",UUID.randomUUID())).andExpect(status().isOk()).andExpect(jsonPath("$.orderType").value("TAKEAWAY"));
+    assertEquals(1,posJson(f,"GET","branches/"+second+"/dashboard",null).get("todayTotals").get("orderCount").asInt());
+    assertEquals(isMonday?3:2,posJson(f,"GET",endpoint,null).get("todayTotals").get("orderCount").asInt());
+  }
   @Test void posCashSaleSnapshotsChargesAndRetriesAtomically() throws Exception {
     var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
     var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Drinks","archived",false,"version",0)).get("id").asText());

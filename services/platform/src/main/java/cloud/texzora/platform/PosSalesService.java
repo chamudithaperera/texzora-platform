@@ -8,6 +8,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.*;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
+import java.sql.Timestamp;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -40,7 +45,10 @@ public class PosSalesService {
     } catch(NumberFormatException ex) { throw new Problem(400,"Size prices must be nonnegative amounts with at most two decimal places."); }
   }
   public record QuoteInput(@NotEmpty @Size(max=100) List<@Valid LineInput> lines,@Min(0) long settingsVersion) {}
-  public record PaymentInput(@NotNull @Valid QuoteInput quote,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal expectedTotal,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal tendered) {}
+  public enum OrderType { DINE_IN, TAKEAWAY, DELIVERY, COUNTER }
+  public record PaymentInput(@NotNull @Valid QuoteInput quote,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal expectedTotal,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal tendered,OrderType orderType) {
+    public PaymentInput { if(orderType==null) orderType=OrderType.TAKEAWAY; }
+  }
   record Scope(Tenant tenant,OwnerIdentity owner) {}
   private Scope scope(HttpServletRequest req,String slug,String principal) {
     var tenant=access.tenant(req,slug);var owner=access.member(tenant,principal);
@@ -154,7 +162,7 @@ public class PosSalesService {
     var receipt=new LinkedHashMap<String,Object>(quote);
     receipt.put("id",id);receipt.put("branchId",branch);receipt.put("receiptNumber",String.format("R-%06d",number));receipt.put("createdAt",Instant.now().toString());
     receipt.put("restaurantName",s.tenant.restaurantName);receipt.put("restaurantAddress",s.tenant.address);receipt.put("phone",s.tenant.phone);receipt.put("logo",s.tenant.logoData==null?"":s.tenant.logoData);
-    receipt.put("branchName",details.get("name"));receipt.put("branchAddress",details.get("address"));receipt.put("cashier",s.owner.username);receipt.put("orderType","TAKEAWAY");receipt.put("paymentMethod","CASH");receipt.put("tendered",money(input.tendered));receipt.put("change",money(change));
+    receipt.put("branchName",details.get("name"));receipt.put("branchAddress",details.get("address"));receipt.put("cashier",s.owner.username);receipt.put("orderType",input.orderType.name());receipt.put("paymentMethod","CASH");receipt.put("tendered",money(input.tendered));receipt.put("change",money(change));
     db.update("insert into pos_sale(id,tenant_id,branch_id,receipt_number,idempotency_key,request_hash,cashier_id,subtotal,tax,service_charge,total,receipt) values (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",id,s.tenant.id,branch,number,key,hash,s.owner.id,new BigDecimal((String)quote.get("subtotal")),new BigDecimal((String)quote.get("tax")),new BigDecimal((String)quote.get("serviceCharge")),total,encode(receipt));
     for(var line:(List<?>)quote.get("lines")){
       var l=(Map<?,?>)line;db.update("insert into pos_sale_line(id,tenant_id,sale_id,item_id,name,size,quantity,unit_price,line_total,base_unit_price,add_ons) values (?,?,?,?,?,?,?,?,?,?,?::jsonb)",UUID.randomUUID(),s.tenant.id,id,l.get("itemId"),l.get("name"),l.get("size"),l.get("quantity"),new BigDecimal(l.get("unitPrice").toString()),new BigDecimal(l.get("lineTotal").toString()),new BigDecimal(l.get("baseUnitPrice").toString()),encode(l.get("addOns")));
@@ -168,6 +176,26 @@ public class PosSalesService {
         overrides.add(Map.of("itemId",line.get("itemId"),"size",line.get("size"),"mealQuantity",line.get("quantity"),"extra",extra));
     }
     audit.record("POS Cash Sale Completed",s.tenant.id,encode(Map.of("saleId",id,"extraPriceOverrides",overrides)));return receipt;
+  }
+  public Object dashboard(HttpServletRequest req,String slug,String principal,UUID branch) {
+    var s=scope(req,slug,principal);branch(s.tenant.id,branch);
+    var zone=ZoneId.of("Asia/Colombo");var today=LocalDate.now(zone);
+    var monday=today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    var rows=db.queryForList("select (created_at at time zone 'Asia/Colombo')::date as day,coalesce(receipt->>'orderType','TAKEAWAY') as type,count(*) as orders,sum(total) as total from pos_sale where tenant_id=? and branch_id=? and created_at>=? and created_at<? group by day,type",s.tenant.id,branch,Timestamp.from(monday.atStartOfDay(zone).toInstant()),Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant()));
+    var daily=new ArrayList<Map<String,Object>>();var types=new ArrayList<Map<String,Object>>();
+    BigDecimal todayTotal=BigDecimal.ZERO;long todayCount=0;
+    for(int i=0;i<7;i++) {
+      var date=monday.plusDays(i);BigDecimal total=BigDecimal.ZERO;long count=0;
+      for(var row:rows) if(date.toString().equals(row.get("day").toString())) { total=total.add((BigDecimal)row.get("total"));count+=((Number)row.get("orders")).longValue(); }
+      daily.add(Map.of("date",date.toString(),"total",money(total),"orderCount",count));
+      if(date.equals(today)) { todayTotal=total;todayCount=count; }
+    }
+    for(var type:OrderType.values()) {
+      BigDecimal total=BigDecimal.ZERO;long count=0;
+      for(var row:rows) if(today.toString().equals(row.get("day").toString()) && type.name().equals(row.get("type"))) { total=total.add((BigDecimal)row.get("total"));count+=((Number)row.get("orders")).longValue(); }
+      types.add(Map.of("type",type.name(),"total",money(total),"orderCount",count));
+    }
+    return Map.of("timeZone",zone.toString(),"today",today.toString(),"weekStart",monday.toString(),"dailySales",daily,"orderTypes",types,"todayTotals",Map.of("total",money(todayTotal),"orderCount",todayCount,"averageOrderValue",todayCount==0?"0.00":money(todayTotal.divide(BigDecimal.valueOf(todayCount),2,RoundingMode.HALF_UP))));
   }
   public Object history(HttpServletRequest req,String slug,String principal,UUID branch,int page){
     var s=scope(req,slug,principal);branch(s.tenant.id,branch);if(page<0||page>100000)throw new Problem(400,"Invalid page.");

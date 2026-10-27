@@ -4,7 +4,12 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import { RestaurantLogo } from "@/components/restaurant-logo";
+import { SalesDashboardCharts, useSalesDashboard } from "@/components/sales-dashboard";
+import { orderTypeCode } from "@/lib/sales-dashboard";
 import { MealConfigurator } from "@/components/meal-configurator";
+import { SearchableSuggestions } from "@/components/searchable-suggestions";
+import { restaurantExtraSuggestions } from "@/lib/extra-suggestions";
 import { MenuExtrasEditor } from "@/components/menu-extras-editor";
 import { FoodIcon, FoodIconPicker } from "@/components/food-icon-picker";
 import { DEFAULT_FOOD_ICON } from "@/lib/food-icons";
@@ -61,6 +66,7 @@ type CartItem = {
 };
 
 type Member = {
+  logo?: string;
   username: string;
   restaurantName: string;
   branches: { id: string; name: string }[];
@@ -351,6 +357,8 @@ export default function SalesPos() {
     [slug, router]
   );
 
+  const dashboard = useSalesDashboard(branch, route === "dashboard", request);
+
   // Synchronize state changes to localStorage
   const persistState = useCallback(
     (key: string, data: unknown) => {
@@ -559,7 +567,7 @@ export default function SalesPos() {
       if (discountPercent !== 0) throw new Error("Discounts are not supported by the connected payment service. Remove the discount before checkout.");
       const payload = {
         quote: { lines: quoteLines(cart), settingsVersion: settings.version },
-        expectedTotal: decimal(cents(String(grandTotal))), tendered: decimal(cents(String(tendered))),
+        expectedTotal: decimal(cents(String(grandTotal))), tendered: decimal(cents(String(tendered))), orderType: orderTypeCode(orderType),
       };
       const fingerprint = JSON.stringify({ branch, payload });
       if (paymentAttempt.current?.fingerprint !== fingerprint) {
@@ -616,18 +624,15 @@ export default function SalesPos() {
       {/* Sidebar Navigation */}
       <aside className={`sidebar ${sidebarOpen ? "open" : ""}`} id="sidebar">
         <div className="brand-wrap">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/texzora-cloud-wordmark.png"
-            alt="Texzora POS"
-            className="sidebar-logo"
-            style={{ height: "28px", objectFit: "contain", maxWidth: "140px" }}
-          />
+          <span className="pos-brand-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/texzora-cloud-wordmark.png" alt="TexZora Cloud" width={2172} height={724} className="sidebar-logo" />
+          </span>
           <div className="brand-cap" style={{ marginTop: "2px", fontSize: "9px", letterSpacing: "3px", color: "#94a3b8" }}>RESTAURANT OS</div>
         </div>
 
         <div className="restaurant-mini" onClick={() => navigate("settings")}>
-          <div className="rest-avatar">🍽️</div>
+          <div className="rest-avatar"><RestaurantLogo src={member?.logo} name={member?.restaurantName || "Restaurant"} /></div>
           <div style={{ minWidth: 0 }}>
             <strong>{member?.restaurantName || (slug ? slug.toUpperCase() : "My Restaurant")}</strong>
             <small>{branch ? "Branch Active" : "Main Branch"}</small>
@@ -861,9 +866,9 @@ export default function SalesPos() {
                       <Ico name="trend" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">{money(totalSalesRevenue)}</div>
+                  <div className="metric-value">{dashboard.data ? money(dashboard.data.todayTotals.total) : "—"}</div>
                   <div className="metric-bottom">
-                    <span className="pos">●</span> {completedOrdersCount} orders today
+                    <span className="pos">●</span> {dashboard.data?.todayTotals.orderCount ?? "—"} orders today
                   </div>
                 </div>
 
@@ -874,7 +879,7 @@ export default function SalesPos() {
                       <Ico name="receipt" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">{completedOrdersCount}</div>
+                  <div className="metric-value">{dashboard.data?.todayTotals.orderCount ?? "—"}</div>
                   <div className="metric-bottom">recorded transactions</div>
                 </div>
 
@@ -885,7 +890,7 @@ export default function SalesPos() {
                       <Ico name="card" size={17} />
                     </span>
                   </div>
-                  <div className="metric-value">{money(avgOrderValue)}</div>
+                  <div className="metric-value">{dashboard.data ? money(dashboard.data.todayTotals.averageOrderValue) : "—"}</div>
                   <div className="metric-bottom">per customer ticket</div>
                 </div>
 
@@ -907,87 +912,7 @@ export default function SalesPos() {
                 </div>
               </div>
 
-              <div className="panel-grid wide section-gap">
-                <section className="card">
-                  <div className="card-head">
-                    <div>
-                      <div className="card-title">Sales Overview</div>
-                      <div className="card-sub">Sales performance overview</div>
-                    </div>
-                    <div className="chip-row">
-                      <span className="pill">Live Tracking</span>
-                      <span className="pill good">
-                        <Ico name="trend" size={12} /> Active
-                      </span>
-                    </div>
-                  </div>
-                  <svg className="chart" viewBox="0 0 790 215" preserveAspectRatio="none">
-                    <defs>
-                      <linearGradient id="salesfill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#2563eb" stopOpacity="0.22" />
-                        <stop offset="1" stopColor="#2563eb" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    {[40, 80, 120, 160, 200].map((y) => (
-                      <line key={y} className="chart-grid" x1="14" x2="780" y1={y} y2={y} />
-                    ))}
-                    <polygon
-                      fill="url(#salesfill)"
-                      points="25,200 25,167 91,140 157,158 223,102 289,125 355,88 421,73 487,100 553,63 619,82 685,47 751,67 751,200"
-                    />
-                    <polyline
-                      fill="none"
-                      stroke="#2563eb"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      points="25,167 91,140 157,158 223,102 289,125 355,88 421,73 487,100 553,63 619,82 685,47 751,67"
-                    />
-                    <circle cx="685" cy="47" r="5" fill="#fff" stroke="#2563eb" strokeWidth="3" />
-                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
-                      <text key={d} className="chart-label" x={i * 108 + 25} y="211">
-                        {d}
-                      </text>
-                    ))}
-                    <text className="chart-label" x="26" y="15">
-                      Sales (LKR)
-                    </text>
-                  </svg>
-                </section>
-
-                <section className="card">
-                  <div className="card-head">
-                    <div>
-                      <div className="card-title">Sales by Order Type</div>
-                      <div className="card-sub">Distribution of sales today</div>
-                    </div>
-                  </div>
-                  <div className="row" style={{ justifyContent: "center", gap: "20px", flexWrap: "wrap" }}>
-                    <div className="donut">
-                      <div className="donut-center">
-                        <strong>{orders.length}</strong>
-                        <small>Total Orders</small>
-                      </div>
-                    </div>
-                    <div style={{ flex: 1, minWidth: "110px" }}>
-                      {[
-                        ["Dine-in", `${orders.filter((o) => o.type === "Dine in").length} orders`, "#2563eb"],
-                        ["Takeaway", `${orders.filter((o) => o.type === "Takeaway").length} orders`, "#0d9488"],
-                        ["Delivery", `${orders.filter((o) => o.type === "Delivery").length} orders`, "#f59e0b"],
-                        ["Counter", `${orders.filter((o) => o.type === "Counter").length} orders`, "#94a3b8"],
-                      ].map((x) => (
-                        <div key={x[0]} className="legend-item">
-                          <span>
-                            <i className="dot" style={{ background: x[2] }} />
-                            {x[0]}
-                          </span>
-                          <strong>{x[1]}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              </div>
+              <SalesDashboardCharts {...dashboard} />
 
               <div className="panel-grid wide section-gap">
                 <section className="card">
@@ -1882,21 +1807,8 @@ export default function SalesPos() {
                         />
                       </div>
                       <div className="field">
-                        <label>Category *</label>
-                        <div style={{ display: "flex", gap: "6px" }}>
-                          <input
-                            className="input"
-                            value={formCategory}
-                            onChange={(e) => setFormCategory(e.target.value)}
-                            placeholder="Type or select category..."
-                            list="category-suggestions"
-                          />
-                          <datalist id="category-suggestions">
-                            {categories.map((c) => (
-                              <option key={c.id} value={c.name} />
-                            ))}
-                          </datalist>
-                        </div>
+                        <label htmlFor="menu-category">Category *</label>
+                        <SearchableSuggestions id="menu-category" label="Category" value={formCategory} onChange={setFormCategory} options={categories.filter(category => !category.archived).map(category => ({ id: category.id, label: category.name }))} placeholder="Select a category or type a new one" emptyText="No categories match. Type a new category name to create it when saving." />
                       </div>
                       <div className="field wide">
                         <label>Description</label>
@@ -2066,7 +1978,7 @@ export default function SalesPos() {
                         <div className="card-sub">Paid add-ons & special requests</div>
                       </div>
                     </div>
-                    <MenuExtrasEditor key={editingItemId || "new"} value={formAddOns} onChange={setFormAddOns} />
+                    <MenuExtrasEditor key={editingItemId || "new"} value={formAddOns} onChange={setFormAddOns} suggestions={restaurantExtraSuggestions(products)} />
                   </section>
                 </div>
 
@@ -3440,24 +3352,15 @@ export default function SalesPos() {
                 onClick={async () => {
                   const name = (document.getElementById("new-cat-name") as HTMLInputElement)?.value.trim();
                   if (!name) return showToast("Enter category name");
-                  let created: Category | null = null;
+                  let newCategory: Category;
                   try {
-                    if (branch) {
-                      created = await request("menu/categories", {
-                        name,
-                        archived: false,
-                        version: 0,
-                      });
-                    }
-                  } catch {
-                    // Local fallback
+                    if (!branch) throw new Error("Connect to your restaurant before creating categories.");
+                    if (categories.some(category => category.name.trim().toLowerCase() === name.toLowerCase())) throw new Error("This category already exists. Select it from the list.");
+                    newCategory = await request("menu/categories", { name, archived: false, version: 0 });
+                  } catch (error) {
+                    showToast((error as Error).message);
+                    return;
                   }
-                  const newCategory: Category = created || {
-                    id: `cat-${Date.now()}`,
-                    name,
-                    archived: false,
-                    version: 0,
-                  };
                   const updated = [...categories, newCategory];
                   setCategories(updated);
                   persistState("categories", updated);

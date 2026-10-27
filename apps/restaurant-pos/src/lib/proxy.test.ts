@@ -48,6 +48,11 @@ test("POS proxy preserves validated Host, isolates cookies and enforces its requ
     const settingsReq=new NextRequest(`http://${host}/pizzapalace/api/v1/pos/settings`,{method:"PUT",headers:{host,origin:`http://${host}`,"content-type":"application/json"},body:"{}"});
     assert.equal((await PUT(settingsReq,{params:Promise.resolve({slug:"pizzapalace",path:["settings"]})})).status,200);
     assert.equal((await POST(saleReq,{params:Promise.resolve({slug:"pizzapalace",path:["branches","forged","sales"]})})).status,404);
+    const dashboardReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/dashboard`, { headers: { host } });
+    assert.equal((await GET(dashboardReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "dashboard"] }) })).status, 200);
+    assert.equal(seen.at(-1)?.path, `/api/v1/pos/pizzapalace/branches/${branch}/dashboard`);
+    assert.equal((await GET(dashboardReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", "forged", "dashboard"] }) })).status, 404);
+
 
   } finally {
     for (const [key, value] of Object.entries({ API_INTERNAL_URL: previous.api, POS_DOMAIN: previous.domain, POS_PUBLIC_PROTOCOL: previous.protocol })) {

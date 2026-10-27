@@ -240,12 +240,34 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--sidebar-border);
 }
 
-.sidebar-logo {
-  height: 28px;
-  max-width: 140px;
-  object-fit: contain;
-  /* Invert and brightness on dark sidebar so the wordmark shows white */
+.pos-brand-logo {
+  display: block;
+  position: relative;
+  width: 170px;
+  max-width: 100%;
+  aspect-ratio: 1982 / 272;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.pos-brand-logo > .sidebar-logo {
+  position: absolute;
+  width: 109.5863%;
+  max-width: none;
+  height: auto;
+  left: -5.3481%;
+  top: -83.8235%;
+  /* Match the website's light wordmark treatment on a dark background. */
   filter: brightness(0) invert(1);
+}
+
+.restaurant-mini-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  background: white;
+  padding: 3px;
 }
 
 .brand-cap {
@@ -2015,3 +2037,13 @@ textarea {
 .meal-extra-toggle input { width: 16px; height: 16px; }
 .meal-extra-toggle small { flex-basis: 100%; color: var(--muted, #64748b); }
 .extra-error { color: #b91c1c; font-size: 13px; }
+
+.searchable-suggestions { position: relative; width: 100%; min-width: 0; }
+.suggestion-input-wrap { position: relative; }
+.suggestion-input-wrap > .input { padding-right: 38px; width: 100%; }
+.suggestion-toggle { position: absolute; top: 0; right: 0; bottom: 0; width: 36px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.suggestion-list { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; background: white; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px #0f172a1f; }
+.suggestion-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; font-size: 13px; }
+.suggestion-option small { color: #64748b; white-space: nowrap; }
+.suggestion-option.active, .suggestion-option:hover { background: #eff6ff; }
+.suggestion-empty { margin: 0; padding: 12px; color: #64748b; font-size: 12px; }

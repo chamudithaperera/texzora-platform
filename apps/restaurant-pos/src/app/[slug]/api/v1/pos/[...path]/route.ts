@@ -30,6 +30,7 @@ async function proxy(
         new RegExp(`^menu/(categories|items)/${uuid}$`).test(route))) ||
     (req.method === "POST" &&
       new RegExp(`^branches/${uuid}/(quotes|sales)$`).test(route)) ||
+    (req.method === "GET" && new RegExp(`^branches/${uuid}/dashboard$`).test(route)) ||
     (req.method === "GET" &&
       new RegExp(`^branches/${uuid}/sales(?:/${uuid}|/by-key/${uuid})?$`).test(
         route,
