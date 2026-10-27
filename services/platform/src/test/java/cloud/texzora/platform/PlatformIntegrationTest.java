@@ -887,6 +887,53 @@ class PlatformIntegrationTest {
     posJson(f,"PUT","menu/items/"+item.get("id").asText(),menuItem(category,"20.00",1));
     assertEquals(fallback,posJson(f,"GET","menu",null).get("items").get(0).get("iconUrl").asText());
   }
+  @Test void posSizePricesPersistClearAndPreserveOmittedFields() throws Exception {
+    var f=posFixture("pizzapalace");
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","archived",false,"version",0)).get("id").asText());
+    var input=new HashMap<String,Object>(menuItem(category,"19.99",0));
+    input.put("mediumPrice","24.99");input.put("largePrice","29.99");
+    var item=posJson(f,"POST","menu/items",input);String path="menu/items/"+item.get("id").asText();
+    assertEquals("24.99",item.get("mediumPrice").asText());assertEquals("29.99",item.get("largePrice").asText());
+    assertEquals("29.99",posJson(f,"GET","menu",null).get("items").get(0).get("largePrice").asText());
+    var preserved=posJson(f,"PUT",path,menuItem(category,"20.00",0));
+    assertEquals("24.99",preserved.get("mediumPrice").asText());assertEquals("29.99",preserved.get("largePrice").asText());
+    input.put("version",1);input.put("mediumPrice",null);input.put("largePrice","0");
+    var cleared=posJson(f,"PUT",path,input);
+    assertTrue(cleared.get("mediumPrice").isNull());assertEquals("0.00",cleared.get("largePrice").asText());
+    for(String invalid:List.of("-1","1.001","100000000","")) {
+      input.put("mediumPrice",invalid);
+      mvc.perform(posCall(f,"POST","menu/items",input)).andExpect(status().isBadRequest());
+    }
+    input.remove("price");mvc.perform(posCall(f,"POST","menu/items",input)).andExpect(status().isBadRequest());
+  }
+  @Test void posMixedSizeSaleSnapshotsPricesValidatesSizesAndRetries() throws Exception {
+    var f=posFixture("pizzapalace");
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","archived",false,"version",0)).get("id").asText());
+    var input=new HashMap<String,Object>(menuItem(category,"19.99",0));input.put("largePrice","29.99");
+    var item=posJson(f,"POST","menu/items",input);String id=item.get("id").asText();
+    String quotes="branches/"+f.branch+"/quotes",sales="branches/"+f.branch+"/sales";
+    var regular=Map.of("itemId",id,"quantity",1,"version",0);
+    var large=Map.of("itemId",id,"size","LARGE","quantity",2,"version",0);
+    var quoteInput=Map.of("lines",List.of(regular,large),"settingsVersion",0);
+    var quote=posJson(f,"POST",quotes,quoteInput);assertEquals("79.97",quote.get("total").asText());
+    assertEquals("REGULAR",quote.get("lines").get(0).get("size").asText());
+    mvc.perform(posCall(f,"POST",quotes,Map.of("lines",List.of(regular,regular),"settingsVersion",0))).andExpect(status().isBadRequest());
+    mvc.perform(posCall(f,"POST",quotes,Map.of("lines",List.of(Map.of("itemId",id,"size","MEDIUM","quantity",1,"version",0)),"settingsVersion",0))).andExpect(status().isConflict());
+    mvc.perform(posCall(f,"POST",quotes,Map.of("lines",List.of(Map.of("itemId",id,"size","XL","quantity",1,"version",0)),"settingsVersion",0))).andExpect(status().isBadRequest());
+    var payment=Map.of("quote",quoteInput,"expectedTotal","79.97","tendered","100.00");UUID key=UUID.randomUUID();
+    var sale=json.readTree(mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    assertEquals("20.03",sale.get("change").asText());assertEquals("LARGE",sale.get("lines").get(1).get("size").asText());
+    assertEquals("29.99",sale.get("lines").get(1).get("unitPrice").asText());
+    assertEquals(2,db.queryForObject("select count(*) from pos_sale_line where item_id=?",Integer.class,UUID.fromString(id)));
+    assertEquals(2,db.queryForObject("select quantity from pos_sale_line where item_id=? and size='LARGE'",Integer.class,UUID.fromString(id)));
+    input.put("largePrice",null);posJson(f,"PUT","menu/items/"+id,input);
+    mvc.perform(posCall(f,"POST",quotes,quoteInput)).andExpect(status().isConflict());
+    mvc.perform(posCall(f,"POST",quotes,Map.of("lines",List.of(Map.of("itemId",id,"size","LARGE","quantity",1,"version",1)),"settingsVersion",0))).andExpect(status().isConflict());
+    var saved=posJson(f,"GET",sales+"/"+sale.get("id").asText(),null);
+    assertEquals("29.99",saved.get("lines").get(1).get("unitPrice").asText());
+    mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(sale.get("id").asText()));
+    assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
+  }
   @Test void posCashSaleSnapshotsChargesAndRetriesAtomically() throws Exception {
     var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
     var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Drinks","archived",false,"version",0)).get("id").asText());

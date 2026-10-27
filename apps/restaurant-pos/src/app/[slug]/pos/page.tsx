@@ -1,11 +1,14 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
 import { FoodIcon, FoodIconPicker } from "@/components/food-icon-picker";
 import { DEFAULT_FOOD_ICON } from "@/lib/food-icons";
+
+import { menuPrices, sizeOptions, lineName, mergeSizeLines, cartTotals, quoteLines, type MenuSize } from "@/lib/menu-pricing";
+import { cents, decimal } from "@/lib/money";
 
 type Category = {
   id: string;
@@ -20,6 +23,8 @@ type Item = {
   name: string;
   description: string;
   price: string | number;
+  mediumPrice?: string | number | null;
+  largePrice?: string | number | null;
   available: boolean;
   archived: boolean;
   version: number;
@@ -38,6 +43,8 @@ type Settings = {
 };
 
 type CartItem = {
+  size?: MenuSize;
+  version?: number;
   id: string | number;
   name: string;
   price: number;
@@ -181,7 +188,7 @@ function Ico({ name, size = 16, className = "ic" }: { name: string; size?: numbe
 }
 
 const money = (n: number | string) =>
-  "LKR " + Number(n || 0).toLocaleString("en-LK", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  "LKR " + Number(n || 0).toLocaleString("en-LK", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 const routes = [
   { id: "dashboard", name: "Dashboard", icon: "dashboard", section: "overview" },
@@ -273,6 +280,8 @@ export default function SalesPos() {
   // Modals state
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [modalItem, setModalItem] = useState<Item | null>(null);
+  const [sizeQuantities, setSizeQuantities] = useState<Record<MenuSize, number>>({ REGULAR: 1, MEDIUM: 0, LARGE: 0 });
+  const paymentAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const [modalModifiers, setModalModifiers] = useState<string[]>([]);
   const [activeReceipt, setActiveReceipt] = useState<{ order: OrderRecord; items: CartItem[] } | null>(null);
   const [viewOrderDetails, setViewOrderDetails] = useState<OrderRecord | null>(null);
@@ -284,8 +293,9 @@ export default function SalesPos() {
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] = useState("");
   const [formDesc, setFormDesc] = useState("");
-  const [formPrice, setFormPrice] = useState(0);
-  const [formCost, setFormCost] = useState(0);
+  const [formPrice, setFormPrice] = useState("");
+  const [formMediumPrice, setFormMediumPrice] = useState("");
+  const [formLargePrice, setFormLargePrice] = useState("");
   const [formSku, setFormSku] = useState("");
   const [formEmoji, setFormEmoji] = useState(DEFAULT_FOOD_ICON);
   const [formStatus, setFormStatus] = useState("Available");
@@ -428,45 +438,28 @@ export default function SalesPos() {
     : ["All"];
 
   // Cart financial totals
-  const subtotal = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
-  const serviceCharge = Math.round((subtotal * serviceRate) / 100);
-  const discountAmount = Math.round((subtotal * discountPercent) / 100);
-  const grandTotal = Math.max(0, subtotal + serviceCharge - discountAmount);
+  const totals = cartTotals(cart, settings.taxRate || "0", String(serviceRate), String(discountPercent));
+  const { subtotal, tax: taxAmount, service: serviceCharge, discount: discountAmount, total: grandTotal } = totals;
 
   // Cart actions
   const addToCart = (product: Item, modifiers: { label: string; price: number }[] = []) => {
-    const extraPrice = modifiers.reduce((acc, m) => acc + m.price, 0);
-    const linePrice = Number(product.price) + extraPrice;
-
-    setCart((prev) => {
-      const existingIdx = prev.findIndex(
-        (l) => l.id === product.id && JSON.stringify(l.modifiers) === JSON.stringify(modifiers)
-      );
-      if (existingIdx >= 0) {
-        const next = [...prev];
-        next[existingIdx].qty += 1;
-        return next;
-      }
-      return [
-        ...prev,
-        {
-          id: product.id,
-          name: product.name,
-          price: linePrice,
-          qty: 1,
-          color: product.color || "#eff6ff",
-          emoji: product.iconUrl || product.emoji || DEFAULT_FOOD_ICON,
-          modifiers,
-        },
-      ];
-    });
-    showToast(`${product.name} added to current sale`);
+    const additions: CartItem[] = sizeOptions(product).filter(option => sizeQuantities[option.size] > 0).map(option => ({
+      id: product.id, name: product.name, size: option.size, version: product.version,
+      price: option.price, qty: sizeQuantities[option.size], modifiers,
+      color: product.color || "#eff6ff", emoji: product.iconUrl || product.emoji || DEFAULT_FOOD_ICON,
+    }));
+    try {
+      if (!additions.length) throw new Error("Select at least one size quantity.");
+      setCart(mergeSizeLines(cart, additions));
+      setActiveModal(null);
+      showToast(`${product.name} added to current sale`);
+    } catch (error) { showToast((error as Error).message); }
   };
 
   const updateCartQty = (idx: number, delta: number) => {
     setCart((prev) => {
       const next = [...prev];
-      next[idx].qty += delta;
+      next[idx] = { ...next[idx], qty: Math.min(999, next[idx].qty + delta) };
       if (next[idx].qty <= 0) {
         next.splice(idx, 1);
       }
@@ -501,6 +494,7 @@ export default function SalesPos() {
   };
 
   const completeSale = async () => {
+    if (busy || !cart.length) return;
     if (paymentMethod === "Cash") {
       const tendered = Number(tenderedInput) || 0;
       if (tendered < grandTotal) {
@@ -529,7 +523,7 @@ export default function SalesPos() {
       id: newId,
       customer: "Walk-in Customer",
       table: orderType === "Dine in" ? (table || "No table") : orderType,
-      items: cart.map((i) => `${i.qty}× ${i.name}`).join(", "),
+      items: cart.map((i) => `${i.qty}× ${lineName(i)}`).join(", "),
       total: grandTotal,
       type: orderType,
       status: "Paid",
@@ -547,31 +541,37 @@ export default function SalesPos() {
       station: "Hot kitchen",
       items: cart.map((c) => [
         `${c.qty}×`,
-        c.name,
+        lineName(c),
         c.modifiers.map((m) => m.label).join(", "),
       ]),
       status: "New",
       color: "warn",
     };
 
-    // If connected to backend, try sending quote and sale
-    if (branch) {
-      try {
-        await request(`branches/${branch}/sales`, {
-          quote: {
-            lines: cart.map((c) => ({
-              itemId: String(c.id),
-              quantity: c.qty,
-              version: 1,
-            })),
-            settingsVersion: settings.version,
-          },
-          expectedTotal: String(grandTotal),
-          tendered: String(tendered),
-        });
-      } catch {
-        // Handled locally
+    try {
+      if (!branch) throw new Error("Connect to your restaurant before recording payment.");
+      if (paymentMethod !== "Cash") throw new Error("The connected payment service currently supports cash payments only.");
+      if (discountPercent !== 0) throw new Error("Discounts are not supported by the connected payment service. Remove the discount before checkout.");
+      const payload = {
+        quote: { lines: quoteLines(cart), settingsVersion: settings.version },
+        expectedTotal: decimal(cents(String(grandTotal))), tendered: decimal(cents(String(tendered))),
+      };
+      const fingerprint = JSON.stringify({ branch, payload });
+      if (paymentAttempt.current?.fingerprint !== fingerprint) {
+        const quote = await request(`branches/${branch}/quotes`, payload.quote);
+        if (cents(quote.total) !== cents(payload.expectedTotal)) throw new Error("The server total differs from this cart. Reload the menu and review prices and charges.");
+        paymentAttempt.current = { fingerprint, key: crypto.randomUUID() };
       }
+      const receipt = await request(`branches/${branch}/sales`, payload, "POST", paymentAttempt.current.key);
+      newOrder.id = receipt.receiptNumber;
+      newOrder.total = Number(receipt.total);
+      newOrder.tendered = Number(receipt.tendered);
+      newOrder.change = Number(receipt.change);
+      paymentAttempt.current = null;
+    } catch (error) {
+      showToast((error as Error).message);
+      setBusy(false);
+      return;
     }
 
     const updatedOrders = [newOrder, ...orders];
@@ -587,7 +587,7 @@ export default function SalesPos() {
     setDiscountPercent(0);
     setActiveModal("receipt");
     setBusy(false);
-    showToast(`Payment recorded: Order ${newId} marked Paid`);
+    showToast(`Payment recorded: Order ${newOrder.id} marked Paid`);
   };
 
   const printReceipt = () => {
@@ -663,8 +663,10 @@ export default function SalesPos() {
             setFormName("");
             setFormCategory(categories[0]?.name || "");
             setFormDesc("");
-            setFormPrice(0);
-            setFormCost(0);
+            setFormPrice("");
+            setFormMediumPrice("");
+            setFormLargePrice("");
+
             setFormSku("");
             setFormEmoji(DEFAULT_FOOD_ICON);
             setFormStatus("Available");
@@ -1217,6 +1219,7 @@ export default function SalesPos() {
                               className="food-card"
                               onClick={() => {
                                 setModalItem(p);
+                                setSizeQuantities({ REGULAR: 1, MEDIUM: 0, LARGE: 0 });
                                 setModalModifiers([]);
                                 setActiveModal("product");
                               }}
@@ -1253,6 +1256,12 @@ export default function SalesPos() {
                             onClick={() => {
                               setEditingItemId(null);
                               setFormName("");
+                              setFormPrice("");
+                              setFormMediumPrice("");
+                              setFormLargePrice("");
+                              setFormDesc("");
+                              setFormEmoji(DEFAULT_FOOD_ICON);
+                              setFormStatus("Available");
                               setFormCategory(categories[0]?.name || "");
                               navigate("menu-add");
                             }}
@@ -1294,7 +1303,7 @@ export default function SalesPos() {
                             <FoodIcon value={it.iconUrl || it.emoji} />
                           </div>
                           <div className="cart-info">
-                            <div className="cart-name">{it.name}</div>
+                            <div className="cart-name">{lineName(it)}</div>
                             {it.modifiers.length > 0 && (
                               <div className="cart-mod">{it.modifiers.map((m) => m.label).join(" · ")}</div>
                             )}
@@ -1332,6 +1341,7 @@ export default function SalesPos() {
                     <span>Subtotal</span>
                     <strong>{money(subtotal)}</strong>
                   </div>
+                  <div className="calc-line"><span>Tax ({settings.taxRate}%)</span><strong>{money(taxAmount)}</strong></div>
                   <div className="calc-line">
                     <span>Service charge ({serviceRate}%)</span>
                     <strong>{money(serviceCharge)}</strong>
@@ -1556,8 +1566,10 @@ export default function SalesPos() {
                       setFormName("");
                       setFormCategory(categories[0]?.name || "");
                       setFormDesc("");
-                      setFormPrice(0);
-                      setFormCost(0);
+                      setFormPrice("");
+                      setFormMediumPrice("");
+                      setFormLargePrice("");
+
                       setFormSku("");
                       setFormEmoji(DEFAULT_FOOD_ICON);
                       setFormStatus("Available");
@@ -1682,7 +1694,7 @@ export default function SalesPos() {
                               </td>
                               <td>{p.sku || "—"}</td>
                               <td>{categories.find((c) => c.id === p.categoryId)?.name || p.categoryId}</td>
-                              <td className="bold">{money(p.price)}</td>
+                              <td className="bold">{sizeOptions(p).map(option => <div key={option.size}>{option.label}: {money(option.price)}</div>)}</td>
                               <td>
                                 {money(p.cost || 0)}{" "}
                                 {Number(p.price) > 0 && (
@@ -1710,8 +1722,9 @@ export default function SalesPos() {
                                           version: p.version,
                                         }, "PUT");
                                       }
-                                    } catch {
-                                      // Local fallback
+                                    } catch (error) {
+                                      showToast((error as Error).message);
+                                      return;
                                     }
                                     const updated = products.map((item) =>
                                       item.id === p.id
@@ -1739,8 +1752,10 @@ export default function SalesPos() {
                                         categories.find((c) => c.id === p.categoryId)?.name || p.categoryId
                                       );
                                       setFormDesc(p.description);
-                                      setFormPrice(Number(p.price));
-                                      setFormCost(p.cost || 0);
+                                      setFormPrice(String(p.price));
+                                      setFormMediumPrice(p.mediumPrice == null ? "" : String(p.mediumPrice));
+                                      setFormLargePrice(p.largePrice == null ? "" : String(p.largePrice));
+
                                       setFormSku(p.sku || "");
                                       setFormEmoji(p.iconUrl || p.emoji || DEFAULT_FOOD_ICON);
                                       setFormStatus(p.stock || "Available");
@@ -1795,124 +1810,32 @@ export default function SalesPos() {
                     className="btn btn-primary"
                     disabled={busy}
                     onClick={async () => {
-                      if (!formName.trim() || formPrice < 0) {
-                        showToast("Please enter an item name and valid selling price.");
-                        return;
-                      }
-
                       setBusy(true);
                       try {
-                        // Find or create category
-                        let matchedCategory = categories.find(
-                          (c) => c.name.toLowerCase() === formCategory.toLowerCase()
-                        );
-
+                        if (!formName.trim()) throw new Error("Please enter an item name.");
+                        const prices = menuPrices(formPrice, formMediumPrice, formLargePrice);
+                        if (!branch) throw new Error("Connect to your restaurant before saving menu items.");
+                        let matchedCategory = categories.find(c => c.name.toLowerCase() === formCategory.trim().toLowerCase());
                         if (!matchedCategory && formCategory.trim()) {
-                          try {
-                            matchedCategory = await request("menu/categories", {
-                              name: formCategory.trim(),
-                              archived: false,
-                              version: 0,
-                            });
-                          } catch {
-                            matchedCategory = {
-                              id: `cat-${Date.now()}`,
-                              name: formCategory.trim(),
-                              archived: false,
-                              version: 0,
-                            };
-                          }
+                          matchedCategory = await request("menu/categories", { name: formCategory.trim(), archived: false, version: 0 });
                           if (matchedCategory) {
-                            const updatedCats = [...categories, matchedCategory];
-                            setCategories(updatedCats);
-                            persistState("categories", updatedCats);
+                            const nextCategories = [...categories, matchedCategory];
+                            setCategories(nextCategories);
+                            persistState("categories", nextCategories);
                           }
                         }
-
-                        const targetCategoryId = matchedCategory?.id || "default";
-
-                        if (editingItemId) {
-                          try {
-                            if (branch && typeof editingItemId === "string") {
-                              await request(
-                                `menu/items/${editingItemId}`,
-                                {
-                                  categoryId: targetCategoryId,
-                                  name: formName,
-                                  description: formDesc,
-                                  price: String(formPrice),
-                                  iconUrl: formEmoji,
-                                  available: formStatus === "Available",
-                                  archived: false,
-                                  version: products.find(item => item.id === editingItemId)?.version ?? 0,
-                                },
-                                "PUT"
-                              );
-                            }
-                          } catch (error) {
-                            throw error;
-                          }
-
-                          const updatedProducts = products.map((it) =>
-                            it.id === editingItemId
-                              ? {
-                                  ...it,
-                                  version: it.version + 1,
-                                  name: formName,
-                                  categoryId: targetCategoryId,
-                                  description: formDesc,
-                                  price: formPrice,
-                                  cost: formCost,
-                                  sku: formSku,
-                                  emoji: formEmoji,
-                            iconUrl: formEmoji,
-                                  stock: formStatus,
-                                  available: formStatus === "Available",
-                                }
-                              : it
-                          );
-                          setProducts(updatedProducts);
-                          persistState("products", updatedProducts);
-                          showToast(`Updated ${formName}`);
-                        } else {
-                          let createdItem: Item | null = null;
-                          try {
-                            if (branch) {
-                              createdItem = await request("menu/items", {
-                                categoryId: targetCategoryId,
-                                name: formName,
-                                description: formDesc,
-                                price: String(formPrice),
-                                  iconUrl: formEmoji,
-                                available: formStatus === "Available",
-                              });
-                            }
-                          } catch (error) {
-                            throw error;
-                          }
-
-                          const newItem: Item = createdItem || {
-                            id: `item-${Date.now()}`,
-                            name: formName,
-                            categoryId: targetCategoryId,
-                            description: formDesc,
-                            price: formPrice,
-                            cost: formCost,
-                            sku: formSku || `SKU-${Date.now().toString().slice(-4)}`,
-                            emoji: formEmoji,
-                            iconUrl: formEmoji,
-                            color: "#eff6ff",
-                            stock: formStatus,
-                            available: formStatus === "Available",
-                            archived: false,
-                            version: 1,
-                          };
-
-                          const updatedProducts = [newItem, ...products];
-                          setProducts(updatedProducts);
-                          persistState("products", updatedProducts);
-                          showToast(`Added ${formName} to menu`);
-                        }
+                        if (!matchedCategory) throw new Error("Please select or enter a category.");
+                        const existing = products.find(item => item.id === editingItemId);
+                        const saved: Item = await request(editingItemId ? `menu/items/${editingItemId}` : "menu/items", {
+                          categoryId: matchedCategory.id, name: formName.trim(), description: formDesc,
+                          ...prices, iconUrl: formEmoji, available: formStatus === "Available",
+                          archived: existing?.archived ?? false, version: existing?.version ?? 0,
+                        }, editingItemId ? "PUT" : "POST");
+                        const updatedItem: Item = { ...existing, ...saved, sku: formSku, emoji: saved.iconUrl || formEmoji, stock: formStatus };
+                        const updatedProducts = editingItemId ? products.map(item => item.id === editingItemId ? updatedItem : item) : [updatedItem, ...products];
+                        setProducts(updatedProducts);
+                        persistState("products", updatedProducts);
+                        showToast(`${editingItemId ? "Updated" : "Added"} ${formName}`);
                         navigate("menu");
                       } catch (e) {
                         showToast((e as Error).message);
@@ -1994,26 +1917,16 @@ export default function SalesPos() {
                       </div>
                     </div>
                     <div className="form-grid">
-                      <div className="field">
-                        <label>Selling price (LKR) *</label>
-                        <input
-                          className="input"
-                          type="number"
-                          min="0"
-                          value={formPrice}
-                          onChange={(e) => setFormPrice(Number(e.target.value))}
-                        />
-                      </div>
-                      <div className="field">
-                        <label>Estimated food cost (LKR)</label>
-                        <input
-                          className="input"
-                          type="number"
-                          min="0"
-                          value={formCost}
-                          onChange={(e) => setFormCost(Number(e.target.value))}
-                        />
-                      </div>
+                      {([
+                        ["Regular price (LKR) *", formPrice, setFormPrice],
+                        ["Medium price (LKR)", formMediumPrice, setFormMediumPrice],
+                        ["Large price (LKR)", formLargePrice, setFormLargePrice],
+                      ] as const).map(([label, value, setter], index) => (
+                        <div className="field" key={label}>
+                          <label htmlFor={`size-price-${index}`}>{label}</label>
+                          <input id={`size-price-${index}`} className="input" type="number" min="0" max="99999999.99" step="0.01" required={index === 0} value={value} onChange={event => setter(event.target.value)} placeholder={index ? "Leave blank to disable this size" : "Enter Regular price"} />
+                        </div>
+                      ))}
                       <div className="field">
                         <label>Tax group</label>
                         <select>
@@ -2189,14 +2102,11 @@ export default function SalesPos() {
                       <span className={`pill ${formStatus === "Available" ? "good" : "bad"}`}>{formStatus}</span>
                     </div>
                     <div className="line" />
-                    <div className="row between">
-                      <span className="caption">Selling price</span>
-                      <strong style={{ fontSize: "19px", color: "var(--brand)" }}>{money(formPrice)}</strong>
-                    </div>
-                    <div className="row between" style={{ marginTop: "10px" }}>
-                      <span className="caption">Est. food cost</span>
-                      <strong>{money(formCost)}</strong>
-                    </div>
+                    {[["Regular", formPrice], ["Medium", formMediumPrice], ["Large", formLargePrice]].filter(([, value]) => value !== "").map(([label, value]) => (
+                      <div className="row between" key={label} style={{ marginTop: "10px" }}>
+                        <span className="caption">{label} price</span><strong>{money(value)}</strong>
+                      </div>
+                    ))}
                     <div className="info-strip" style={{ marginTop: "18px" }}>
                       <Ico name="info" size={14} /> Live preview mirrors the exact styling customers and cashiers see.
                     </div>
@@ -3483,7 +3393,7 @@ export default function SalesPos() {
             <div className="modal-head">
               <div>
                 <h2>{modalItem.name}</h2>
-                <div className="card-sub">Configure modifiers before adding to sale</div>
+                <div className="card-sub">Choose size quantities before adding to sale</div>
               </div>
               <button className="icon-btn" onClick={() => setActiveModal(null)}>
                 <Ico name="close" />
@@ -3506,12 +3416,23 @@ export default function SalesPos() {
               </div>
             </div>
             <div className="line" />
+            <div className="card-title">Sizes & Quantities</div>
+            {sizeOptions(modalItem).map(option => (
+              <div className="settings-option" key={option.size}>
+                <div><strong>{option.label}</strong><small>{money(option.price)} each</small></div>
+                <div className="counter">
+                  <button type="button" className="count-btn" aria-label={`Decrease ${option.label}`} disabled={sizeQuantities[option.size] === 0} onClick={() => setSizeQuantities(current => ({ ...current, [option.size]: Math.max(0, current[option.size] - 1) }))}>−</button>
+                  <input aria-label={`${option.label} quantity`} type="number" min="0" max="999" step="1" value={sizeQuantities[option.size]} style={{ width: "65px" }} onChange={event => setSizeQuantities(current => ({ ...current, [option.size]: Math.max(0, Math.min(999, Math.trunc(Number(event.target.value) || 0))) }))} />
+                  <button type="button" className="count-btn" aria-label={`Increase ${option.label}`} disabled={sizeQuantities[option.size] >= 999} onClick={() => setSizeQuantities(current => ({ ...current, [option.size]: Math.min(999, current[option.size] + 1) }))}>+</button>
+                </div>
+              </div>
+            ))}
+            <div className="row between" style={{ margin: "12px 0" }}><strong>Selected total</strong><strong>{money(sizeOptions(modalItem).reduce((sum, option) => sum + option.price * sizeQuantities[option.size], 0))}</strong></div>
             <div className="card-title" style={{ marginBottom: "12px" }}>
               Add-ons & Special Requests
             </div>
             {[
               ["Special Request / Extra", 0],
-              ["Portion Upgrade", 150],
             ].map(([label, price], i) => (
               <label key={i} className="settings-option">
                 <div>
@@ -3538,14 +3459,13 @@ export default function SalesPos() {
                 onClick={() => {
                   const mods = [
                     ["Special Request / Extra", 0],
-                    ["Portion Upgrade", 150],
                   ]
                     .filter(([label]) => modalModifiers.includes(label as string))
                     .map(([label, price]) => ({ label: label as string, price: Number(price) }));
 
                   addToCart(modalItem, mods);
-                  setActiveModal(null);
                 }}
+                disabled={!sizeOptions(modalItem).some(option => sizeQuantities[option.size] > 0)}
               >
                 <Ico name="plus" /> Add to Order
               </button>
@@ -3890,7 +3810,7 @@ export default function SalesPos() {
                 <div key={idx}>
                   <div className="kv">
                     <span>
-                      {it.qty}× {it.name}
+                      {it.qty}× {lineName(it)}
                     </span>
                     <b>{money(it.price * it.qty)}</b>
                   </div>
