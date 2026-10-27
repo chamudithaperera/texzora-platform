@@ -20,11 +20,13 @@ public class PosSalesService {
   private final ObjectMapper json; private final Secrets secrets;
   public PosSalesService(PosAccess access,JdbcTemplate db,AuditService audit,ObjectMapper json,Secrets secrets) { this.access=access;this.db=db;this.audit=audit;this.json=json;this.secrets=secrets; }
   public record CategoryInput(@NotBlank @Size(max=100) String name,boolean archived,@Min(0) long version) {}
-  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,@Size(max=10000) String iconUrl,JsonNode mediumPrice,JsonNode largePrice,boolean available,boolean archived,@Min(0) long version) {}
+  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,@Size(max=10000) String iconUrl,JsonNode mediumPrice,JsonNode largePrice,@Size(max=50) List<@Valid AddOnInput> addOns,boolean available,boolean archived,@Min(0) long version) {}
+  public record AddOnInput(@NotNull UUID id,@NotBlank @Size(max=100) String name,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price) {}
+  public record SelectedAddOn(@NotNull UUID addOnId,@Min(1) @Max(999) int quantity,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal unitPrice) {}
   public record SettingsInput(@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal taxRate,@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal serviceRate,@Min(0) long version) {}
   public enum MenuSize { REGULAR, MEDIUM, LARGE }
-  public record LineInput(@NotNull UUID itemId,@Min(1) @Max(999) int quantity,@Min(0) long version,MenuSize size) {
-    public LineInput { if(size==null) size=MenuSize.REGULAR; }
+  public record LineInput(@NotNull UUID itemId,@Min(1) @Max(999) int quantity,@Min(0) long version,MenuSize size,@Size(max=50) List<@Valid SelectedAddOn> addOns) {
+    public LineInput { if(size==null) size=MenuSize.REGULAR; if(addOns==null) addOns=List.of(); }
   }
   private BigDecimal optionalPrice(JsonNode value) {
     if(value==null || value.isNull()) return null;
@@ -50,13 +52,31 @@ public class PosSalesService {
     if(db.queryForObject("select count(*) from branch where tenant_id=? and id=?",Integer.class,tenant,branch)!=1) throw new Problem(404,"Branch not found.");
   }
   private Map<String,Object> one(String sql,Object...args) {
-    var rows=db.queryForList(sql,args);if(rows.size()!=1)throw new Problem(404,"Record not found.");return rows.get(0);
+    var rows=db.queryForList(sql,args);if(rows.size()!=1)throw new Problem(404,"Record not found.");return itemRow(rows.get(0));
+  }
+  private Map<String,Object> itemRow(Map<String,Object> row) {
+    if(row.get("addOns") instanceof String value) {
+      try { row.put("addOns",json.readTree(value)); } catch(Exception ex) { throw new IllegalStateException(ex); }
+    }
+    return row;
+  }
+  private String addOnsJson(List<AddOnInput> addOns) {
+    var ids=new HashSet<UUID>();var normalized=new ArrayList<Map<String,Object>>();
+    for(var extra:addOns) {
+      if(!ids.add(extra.id))throw new Problem(400,"Extra IDs must be unique.");
+      normalized.add(Map.of("id",extra.id,"name",extra.name.trim(),"price",money(extra.price)));
+    }
+    return encode(normalized);
+  }
+  private List<AddOnInput> savedAddOns(Object value) {
+    try { return Arrays.asList(json.readValue(value.toString(),AddOnInput[].class)); }
+    catch(Exception ex) { throw new IllegalStateException(ex); }
   }
   private static final String CATEGORY="select id,name,archived,version from pos_category where tenant_id=?";
-  private static final String ITEM="select id,category_id as \"categoryId\",name,description,icon_url as \"iconUrl\",price::text as price,medium_price::text as \"mediumPrice\",large_price::text as \"largePrice\",available,archived,version from pos_item where tenant_id=?";
+  private static final String ITEM="select id,category_id as \"categoryId\",name,description,icon_url as \"iconUrl\",add_ons::text as \"addOns\",price::text as price,medium_price::text as \"mediumPrice\",large_price::text as \"largePrice\",available,archived,version from pos_item where tenant_id=?";
   private Map<String,Object> settings(UUID tenant) { return one("select tax_rate::text as \"taxRate\",service_rate::text as \"serviceRate\",version from pos_settings where tenant_id=?",tenant); }
   public Object menu(HttpServletRequest req,String slug,String principal) {
-    var s=scope(req,slug,principal);return Map.of("categories",db.queryForList(CATEGORY+" order by name,id",s.tenant.id),"items",db.queryForList(ITEM+" order by name,id",s.tenant.id));
+    var s=scope(req,slug,principal);return Map.of("categories",db.queryForList(CATEGORY+" order by name,id",s.tenant.id),"items",db.queryForList(ITEM+" order by name,id",s.tenant.id).stream().map(this::itemRow).toList());
   }
   public Object category(HttpServletRequest req,String slug,String principal,UUID id,CategoryInput in) {
     var s=scope(req,slug,principal);
@@ -68,8 +88,9 @@ public class PosSalesService {
     var s=scope(req,slug,principal);
     one(CATEGORY+" and id=? for share",s.tenant.id,in.categoryId);
     var medium=optionalPrice(in.mediumPrice);var large=optionalPrice(in.largePrice);
-    if(id==null){id=UUID.randomUUID();db.update("insert into pos_item(id,tenant_id,category_id,name,description,price,icon_url,medium_price,large_price,available,archived) values (?,?,?,?,?,?,?,?,?,?,?)",id,s.tenant.id,in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,medium,large,in.available,in.archived);}
-    else if(db.update("update pos_item set category_id=?,name=?,description=?,price=?,icon_url=coalesce(?,icon_url),medium_price=case when ? then ? else medium_price end,large_price=case when ? then ? else large_price end,available=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,in.mediumPrice!=null,medium,in.largePrice!=null,large,in.available,in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Item changed or unavailable. Reload and try again.");
+    String extras=in.addOns==null?"[]":addOnsJson(in.addOns);
+    if(id==null){id=UUID.randomUUID();db.update("insert into pos_item(id,tenant_id,category_id,name,description,price,icon_url,medium_price,large_price,add_ons,available,archived) values (?,?,?,?,?,?,?,?,?,?::jsonb,?,?)",id,s.tenant.id,in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,medium,large,extras,in.available,in.archived);}
+    else if(db.update("update pos_item set category_id=?,name=?,description=?,price=?,icon_url=coalesce(?,icon_url),medium_price=case when ? then ? else medium_price end,large_price=case when ? then ? else large_price end,add_ons=case when ? then ?::jsonb else add_ons end,available=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,in.mediumPrice!=null,medium,in.largePrice!=null,large,in.addOns!=null,extras,in.available,in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Item changed or unavailable. Reload and try again.");
     audit.record("POS Item Updated",s.tenant.id,id.toString());return one(ITEM+" and id=?",s.tenant.id,id);
   }
   public Object settings(HttpServletRequest req,String slug,String principal){return settings(scope(req,slug,principal).tenant.id);}
@@ -85,13 +106,25 @@ public class PosSalesService {
     var ids=new HashSet<String>();
     // Stable lock order prevents checkout deadlocks across item sets.
     for(var line:input.lines.stream().sorted(Comparator.comparing(l->l.itemId.toString())).toList()){
-      if(!ids.add(line.itemId+":"+line.size))throw new Problem(400,"Combine duplicate item sizes into one line.");
-      var item=one("select i.id,i.name,i.price,i.medium_price,i.large_price,i.version,i.available,i.archived,c.archived as category_archived from pos_item i join pos_category c on c.tenant_id=i.tenant_id and c.id=i.category_id where i.tenant_id=? and i.id=? for share of i,c",tenant,line.itemId);
+      var item=one("select i.id,i.name,i.add_ons::text,i.price,i.medium_price,i.large_price,i.version,i.available,i.archived,c.archived as category_archived from pos_item i join pos_category c on c.tenant_id=i.tenant_id and c.id=i.category_id where i.tenant_id=? and i.id=? for share of i,c",tenant,line.itemId);
       if(!Boolean.TRUE.equals(item.get("available"))||Boolean.TRUE.equals(item.get("archived"))||Boolean.TRUE.equals(item.get("category_archived"))||((Number)item.get("version")).longValue()!=line.version)throw new Problem(409,"Menu changed or an item is unavailable. Reload the menu and review your cart.");
       var price=(BigDecimal)item.get(switch(line.size) { case REGULAR -> "price";case MEDIUM -> "medium_price";case LARGE -> "large_price"; });
       if(price==null)throw new Problem(409,"Selected size is no longer available. Reload the menu.");
-      var total=price.multiply(BigDecimal.valueOf(line.quantity));subtotal=subtotal.add(total);
-      lines.add(Map.of("itemId",line.itemId,"name",item.get("name"),"size",line.size.name(),"quantity",line.quantity,"unitPrice",money(price),"lineTotal",money(total),"version",line.version));
+      var definitions=new HashMap<UUID,AddOnInput>();
+      for(var extra:savedAddOns(item.get("add_ons"))) definitions.put(extra.id,extra);
+      var selectedIds=new HashSet<UUID>();var snapshots=new ArrayList<Map<String,Object>>();
+      BigDecimal effectivePrice=price;
+      for(var extra:line.addOns.stream().sorted(Comparator.comparing(e->e.addOnId.toString())).toList()) {
+        if(!selectedIds.add(extra.addOnId))throw new Problem(400,"Combine duplicate extras into one quantity.");
+        var definition=definitions.get(extra.addOnId);
+        if(definition==null)throw new Problem(409,"An extra is no longer available for this menu item. Reload the menu.");
+        effectivePrice=effectivePrice.add(extra.unitPrice.multiply(BigDecimal.valueOf(extra.quantity)));
+        snapshots.add(Map.of("id",extra.addOnId,"name",definition.name,"quantity",extra.quantity,"defaultPrice",money(definition.price),"unitPrice",money(extra.unitPrice),"overridden",definition.price.compareTo(extra.unitPrice)!=0));
+      }
+      String identity=line.itemId+":"+line.size+":"+encode(snapshots);
+      if(!ids.add(identity))throw new Problem(400,"Combine identical meal configurations into one line.");
+      var total=effectivePrice.multiply(BigDecimal.valueOf(line.quantity));subtotal=subtotal.add(total);
+      lines.add(Map.of("itemId",line.itemId,"name",item.get("name"),"size",line.size.name(),"quantity",line.quantity,"baseUnitPrice",money(price),"addOns",snapshots,"unitPrice",money(effectivePrice),"lineTotal",money(total),"version",line.version));
     }
     var tax=subtotal.multiply((BigDecimal)settings.get("tax_rate")).movePointLeft(2).setScale(2,RoundingMode.HALF_UP);
     var service=subtotal.multiply((BigDecimal)settings.get("service_rate")).movePointLeft(2).setScale(2,RoundingMode.HALF_UP);
@@ -124,11 +157,17 @@ public class PosSalesService {
     receipt.put("branchName",details.get("name"));receipt.put("branchAddress",details.get("address"));receipt.put("cashier",s.owner.username);receipt.put("orderType","TAKEAWAY");receipt.put("paymentMethod","CASH");receipt.put("tendered",money(input.tendered));receipt.put("change",money(change));
     db.update("insert into pos_sale(id,tenant_id,branch_id,receipt_number,idempotency_key,request_hash,cashier_id,subtotal,tax,service_charge,total,receipt) values (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",id,s.tenant.id,branch,number,key,hash,s.owner.id,new BigDecimal((String)quote.get("subtotal")),new BigDecimal((String)quote.get("tax")),new BigDecimal((String)quote.get("serviceCharge")),total,encode(receipt));
     for(var line:(List<?>)quote.get("lines")){
-      var l=(Map<?,?>)line;db.update("insert into pos_sale_line(id,tenant_id,sale_id,item_id,name,size,quantity,unit_price,line_total) values (?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),s.tenant.id,id,l.get("itemId"),l.get("name"),l.get("size"),l.get("quantity"),new BigDecimal(l.get("unitPrice").toString()),new BigDecimal(l.get("lineTotal").toString()));
+      var l=(Map<?,?>)line;db.update("insert into pos_sale_line(id,tenant_id,sale_id,item_id,name,size,quantity,unit_price,line_total,base_unit_price,add_ons) values (?,?,?,?,?,?,?,?,?,?,?::jsonb)",UUID.randomUUID(),s.tenant.id,id,l.get("itemId"),l.get("name"),l.get("size"),l.get("quantity"),new BigDecimal(l.get("unitPrice").toString()),new BigDecimal(l.get("lineTotal").toString()),new BigDecimal(l.get("baseUnitPrice").toString()),encode(l.get("addOns")));
     }
     db.update("insert into pos_cash_payment(id,tenant_id,sale_id,amount,tendered,change) values (?,?,?,?,?,?)",UUID.randomUUID(),s.tenant.id,id,total,input.tendered,change);
     db.update("update pos_receipt_counter set next_number=next_number+1 where tenant_id=? and branch_id=?",s.tenant.id,branch);
-    audit.record("POS Cash Sale Completed",s.tenant.id,id.toString());return receipt;
+    var overrides=new ArrayList<Map<String,Object>>();
+    for(var value:(List<?>)quote.get("lines")) {
+      var line=(Map<?,?>)value;
+      for(var extra:(List<?>)line.get("addOns")) if(Boolean.TRUE.equals(((Map<?,?>)extra).get("overridden")))
+        overrides.add(Map.of("itemId",line.get("itemId"),"size",line.get("size"),"mealQuantity",line.get("quantity"),"extra",extra));
+    }
+    audit.record("POS Cash Sale Completed",s.tenant.id,encode(Map.of("saleId",id,"extraPriceOverrides",overrides)));return receipt;
   }
   public Object history(HttpServletRequest req,String slug,String principal,UUID branch,int page){
     var s=scope(req,slug,principal);branch(s.tenant.id,branch);if(page<0||page>100000)throw new Problem(400,"Invalid page.");

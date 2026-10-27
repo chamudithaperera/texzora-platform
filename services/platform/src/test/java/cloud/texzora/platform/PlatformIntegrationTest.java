@@ -934,6 +934,72 @@ class PlatformIntegrationTest {
     mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(sale.get("id").asText()));
     assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
   }
+  @Test void posMenuExtrasPersistValidateAndPreserveOmittedValues() throws Exception {
+    var f=posFixture("pizzapalace");
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","archived",false,"version",0)).get("id").asText());
+    UUID cheese=UUID.randomUUID();
+    var input=new HashMap<String,Object>(menuItem(category,"1000",0));
+    input.put("addOns",List.of(Map.of("id",cheese,"name"," Cheese ","price","200.00")));
+    var created=posJson(f,"POST","menu/items",input);String path="menu/items/"+created.get("id").asText();
+    assertEquals("Cheese",created.get("addOns").get(0).get("name").asText());
+    assertEquals("200.00",posJson(f,"GET","menu",null).get("items").get(0).get("addOns").get(0).get("price").asText());
+    var preserved=posJson(f,"PUT",path,menuItem(category,"1000",0));assertEquals(cheese.toString(),preserved.get("addOns").get(0).get("id").asText());
+    input.put("version",1);input.put("addOns",List.of(Map.of("id",cheese,"name","Cheese","price","0")));
+    assertEquals("0.00",posJson(f,"PUT",path,input).get("addOns").get(0).get("price").asText());
+    for(String price:List.of("-1","0.001","")) {
+      input.put("addOns",List.of(Map.of("id",cheese,"name","Cheese","price",price)));
+      mvc.perform(posCall(f,"POST","menu/items",input)).andExpect(status().isBadRequest());
+    }
+    input.put("addOns",List.of(Map.of("id",cheese,"name"," ","price","200")));
+    mvc.perform(posCall(f,"POST","menu/items",input)).andExpect(status().isBadRequest());
+    var duplicate=Map.of("id",cheese,"name","Cheese","price","200");input.put("addOns",List.of(duplicate,duplicate));
+    mvc.perform(posCall(f,"POST","menu/items",input)).andExpect(status().isBadRequest());
+    input.put("version",2);input.put("addOns",List.of());
+    assertTrue(posJson(f,"PUT",path,input).get("addOns").isEmpty());
+  }
+  @Test void posMealConfigurationsSnapshotExtrasAndAuditOrderOnlyOverrides() throws Exception {
+    var f=posFixture("pizzapalace");
+    var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Food","archived",false,"version",0)).get("id").asText());
+    UUID cheese=UUID.randomUUID(),sausage=UUID.randomUUID();
+    var input=new HashMap<String,Object>(menuItem(category,"1000",0));input.put("largePrice","1500");
+    input.put("addOns",List.of(Map.of("id",cheese,"name","Cheese","price","200"),Map.of("id",sausage,"name","Sausage","price","200")));
+    String id=posJson(f,"POST","menu/items",input).get("id").asText();
+    String quotes="branches/"+f.branch+"/quotes",sales="branches/"+f.branch+"/sales";
+    var cheeseSelection=Map.of("addOnId",cheese,"quantity",1,"unitPrice","200");
+    var sausageSelection=Map.of("addOnId",sausage,"quantity",2,"unitPrice","150");
+    var largeCheese=Map.of("itemId",id,"size","LARGE","quantity",1,"version",0,"addOns",List.of(cheeseSelection));
+    var largePlain=Map.of("itemId",id,"size","LARGE","quantity",1,"version",0);
+    var regularSausage=Map.of("itemId",id,"size","REGULAR","quantity",2,"version",0,"addOns",List.of(sausageSelection));
+    var quoteInput=Map.of("lines",List.of(largeCheese,largePlain,regularSausage),"settingsVersion",0);
+    var quote=posJson(f,"POST",quotes,quoteInput);assertEquals("5800.00",quote.get("total").asText());
+    assertEquals("1000.00",quote.get("lines").get(2).get("baseUnitPrice").asText());
+    assertEquals("1300.00",quote.get("lines").get(2).get("unitPrice").asText());
+    mvc.perform(posCall(f,"POST",quotes,Map.of("lines",List.of(largeCheese,largeCheese),"settingsVersion",0))).andExpect(status().isBadRequest());
+    for(Object extra:List.of(Map.of("addOnId",UUID.randomUUID(),"quantity",1,"unitPrice","200"),Map.of("addOnId",cheese,"quantity",0,"unitPrice","200"),Map.of("addOnId",cheese,"quantity",1,"unitPrice","-1"),Map.of("addOnId",cheese,"quantity",1,"unitPrice","1.001"))) {
+      var bad=Map.of("lines",List.of(Map.of("itemId",id,"quantity",1,"version",0,"addOns",List.of(extra))),"settingsVersion",0);
+      int status=extra instanceof Map<?,?> m && m.get("quantity").equals(1) && m.get("unitPrice").equals("200")?409:400;
+      mvc.perform(posCall(f,"POST",quotes,bad)).andExpect(status().is(status));
+    }
+    var duplicateExtras=Map.of("lines",List.of(Map.of("itemId",id,"quantity",1,"version",0,"addOns",List.of(cheeseSelection,cheeseSelection))),"settingsVersion",0);
+    mvc.perform(posCall(f,"POST",quotes,duplicateExtras)).andExpect(status().isBadRequest());
+    assertEquals("200.00",posJson(f,"GET","menu",null).get("items").get(0).get("addOns").get(1).get("price").asText());
+    UUID key=UUID.randomUUID();var payment=Map.of("quote",quoteInput,"expectedTotal","5800.00","tendered","6000.00");
+    var sale=json.readTree(mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    assertEquals("200.00",sale.get("change").asText());
+    var snapshot=sale.get("lines").get(2).get("addOns").get(0);
+    assertEquals(2,snapshot.get("quantity").asInt());assertEquals("150.00",snapshot.get("unitPrice").asText());assertEquals("200.00",snapshot.get("defaultPrice").asText());assertTrue(snapshot.get("overridden").asBoolean());
+    assertEquals(3,db.queryForObject("select count(*) from pos_sale_line",Integer.class));
+    assertEquals("150.00",json.readTree(db.queryForObject("select add_ons::text from pos_sale_line where size='REGULAR'",String.class)).get(0).get("unitPrice").asText());
+    assertEquals("1000.00",db.queryForObject("select base_unit_price::text from pos_sale_line where size='REGULAR'",String.class));
+    var auditData=json.readTree(db.queryForObject("select metadata from audit_event where event_type='POS Cash Sale Completed'",String.class));
+    assertEquals(1,auditData.get("extraPriceOverrides").size());
+    input.put("addOns",List.of());posJson(f,"PUT","menu/items/"+id,input);
+    mvc.perform(posCall(f,"POST",quotes,quoteInput)).andExpect(status().isConflict());
+    mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(sale.get("id").asText()));
+    var saved=posJson(f,"GET",sales+"/"+sale.get("id").asText(),null);
+    assertEquals("Sausage",saved.get("lines").get(2).get("addOns").get(0).get("name").asText());
+    assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
+  }
   @Test void posCashSaleSnapshotsChargesAndRetriesAtomically() throws Exception {
     var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
     var category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Drinks","archived",false,"version",0)).get("id").asText());

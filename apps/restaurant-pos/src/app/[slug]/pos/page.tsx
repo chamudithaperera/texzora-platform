@@ -4,10 +4,12 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import { MealConfigurator } from "@/components/meal-configurator";
+import { MenuExtrasEditor } from "@/components/menu-extras-editor";
 import { FoodIcon, FoodIconPicker } from "@/components/food-icon-picker";
 import { DEFAULT_FOOD_ICON } from "@/lib/food-icons";
 
-import { menuPrices, sizeOptions, lineName, mergeSizeLines, cartTotals, quoteLines, type MenuSize } from "@/lib/menu-pricing";
+import { menuPrices, sizeOptions, lineName, mergeSizeLines, cartTotals, quoteLines, normalizeAddOns, extraSummary, type AddOnDefinition, type SelectedAddOn, type MealConfiguration, type MenuSize } from "@/lib/menu-pricing";
 import { cents, decimal } from "@/lib/money";
 
 type Category = {
@@ -23,6 +25,7 @@ type Item = {
   name: string;
   description: string;
   price: string | number;
+  addOns?: AddOnDefinition[];
   mediumPrice?: string | number | null;
   largePrice?: string | number | null;
   available: boolean;
@@ -43,6 +46,8 @@ type Settings = {
 };
 
 type CartItem = {
+  addOns?: SelectedAddOn[];
+  baseUnitPrice?: number;
   size?: MenuSize;
   version?: number;
   id: string | number;
@@ -280,9 +285,8 @@ export default function SalesPos() {
   // Modals state
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [modalItem, setModalItem] = useState<Item | null>(null);
-  const [sizeQuantities, setSizeQuantities] = useState<Record<MenuSize, number>>({ REGULAR: 1, MEDIUM: 0, LARGE: 0 });
+  const [editingCartIndex, setEditingCartIndex] = useState<number | null>(null);
   const paymentAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
-  const [modalModifiers, setModalModifiers] = useState<string[]>([]);
   const [activeReceipt, setActiveReceipt] = useState<{ order: OrderRecord; items: CartItem[] } | null>(null);
   const [viewOrderDetails, setViewOrderDetails] = useState<OrderRecord | null>(null);
   const [viewCustomerDetails, setViewCustomerDetails] = useState<Customer | null>(null);
@@ -300,8 +304,7 @@ export default function SalesPos() {
   const [formEmoji, setFormEmoji] = useState(DEFAULT_FOOD_ICON);
   const [formStatus, setFormStatus] = useState("Available");
   const [formIngredients, setFormIngredients] = useState<{ name: string; qty: number; unit: string }[]>([]);
-  const [formModifiers, setFormModifiers] = useState<string[]>([]);
-  const [newModInput, setNewModInput] = useState("");
+  const [formAddOns, setFormAddOns] = useState<AddOnDefinition[]>([]);
 
   // Toast notification
   const showToast = useCallback((msg: string) => {
@@ -442,18 +445,20 @@ export default function SalesPos() {
   const { subtotal, tax: taxAmount, service: serviceCharge, discount: discountAmount, total: grandTotal } = totals;
 
   // Cart actions
-  const addToCart = (product: Item, modifiers: { label: string; price: number }[] = []) => {
-    const additions: CartItem[] = sizeOptions(product).filter(option => sizeQuantities[option.size] > 0).map(option => ({
-      id: product.id, name: product.name, size: option.size, version: product.version,
-      price: option.price, qty: sizeQuantities[option.size], modifiers,
-      color: product.color || "#eff6ff", emoji: product.iconUrl || product.emoji || DEFAULT_FOOD_ICON,
+  const saveConfigurations = (product: Item, configurations: MealConfiguration[]) => {
+    const original = editingCartIndex == null ? undefined : cart[editingCartIndex];
+    const additions: CartItem[] = configurations.map(configuration => ({
+      ...configuration, id: product.id, name: product.name, version: product.version,
+      modifiers: original?.modifiers || [], color: product.color || "#eff6ff",
+      emoji: product.iconUrl || product.emoji || DEFAULT_FOOD_ICON,
     }));
-    try {
-      if (!additions.length) throw new Error("Select at least one size quantity.");
-      setCart(mergeSizeLines(cart, additions));
-      setActiveModal(null);
-      showToast(`${product.name} added to current sale`);
-    } catch (error) { showToast((error as Error).message); }
+    const remaining = editingCartIndex == null ? cart : cart.filter((_, index) => index !== editingCartIndex);
+    const updated = mergeSizeLines(remaining, additions);
+    if (updated.length > 100) throw new Error("An order can have at most 100 meal configurations.");
+    setCart(updated);
+    setActiveModal(null);
+    setEditingCartIndex(null);
+    showToast(original ? "Order configuration updated" : `${product.name} added to current sale`);
   };
 
   const updateCartQty = (idx: number, delta: number) => {
@@ -523,7 +528,7 @@ export default function SalesPos() {
       id: newId,
       customer: "Walk-in Customer",
       table: orderType === "Dine in" ? (table || "No table") : orderType,
-      items: cart.map((i) => `${i.qty}× ${lineName(i)}`).join(", "),
+      items: cart.map((i) => `${i.qty}× ${lineName(i)}${i.addOns?.length ? ` (${i.addOns.map(extra => extraSummary(extra)).join(", ")})` : ""}`).join(", "),
       total: grandTotal,
       type: orderType,
       status: "Paid",
@@ -542,7 +547,7 @@ export default function SalesPos() {
       items: cart.map((c) => [
         `${c.qty}×`,
         lineName(c),
-        c.modifiers.map((m) => m.label).join(", "),
+        [...c.modifiers.map((m) => m.label), ...(c.addOns || []).map(extra => extraSummary(extra, false))].join(", "),
       ]),
       status: "New",
       color: "warn",
@@ -671,7 +676,7 @@ export default function SalesPos() {
             setFormEmoji(DEFAULT_FOOD_ICON);
             setFormStatus("Available");
             setFormIngredients([]);
-            setFormModifiers([]);
+            setFormAddOns([]);
             navigate("menu-add");
           }}
         >
@@ -1219,8 +1224,7 @@ export default function SalesPos() {
                               className="food-card"
                               onClick={() => {
                                 setModalItem(p);
-                                setSizeQuantities({ REGULAR: 1, MEDIUM: 0, LARGE: 0 });
-                                setModalModifiers([]);
+                                setEditingCartIndex(null);
                                 setActiveModal("product");
                               }}
                             >
@@ -1260,6 +1264,7 @@ export default function SalesPos() {
                               setFormMediumPrice("");
                               setFormLargePrice("");
                               setFormDesc("");
+                              setFormAddOns([]);
                               setFormEmoji(DEFAULT_FOOD_ICON);
                               setFormStatus("Available");
                               setFormCategory(categories[0]?.name || "");
@@ -1307,6 +1312,12 @@ export default function SalesPos() {
                             {it.modifiers.length > 0 && (
                               <div className="cart-mod">{it.modifiers.map((m) => m.label).join(" · ")}</div>
                             )}
+                            {(it.addOns || []).map(extra => <div className="cart-mod" key={extra.id}>{extraSummary(extra)}</div>)}
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                              const product = products.find(product => product.id === it.id);
+                              if (!product || product.version !== it.version) { showToast("Menu changed. Remove this configuration and re-add the item."); return; }
+                              setModalItem(product); setEditingCartIndex(idx); setActiveModal("product");
+                            }}>Edit extras / quantity</button>
                             <div className="counter">
                               <button className="count-btn" onClick={() => updateCartQty(idx, -1)}>
                                 <Ico name="minus" size={12} />
@@ -1574,7 +1585,7 @@ export default function SalesPos() {
                       setFormEmoji(DEFAULT_FOOD_ICON);
                       setFormStatus("Available");
                       setFormIngredients([]);
-                      setFormModifiers([]);
+                      setFormAddOns([]);
                       navigate("menu-add");
                     }}
                   >
@@ -1752,6 +1763,7 @@ export default function SalesPos() {
                                         categories.find((c) => c.id === p.categoryId)?.name || p.categoryId
                                       );
                                       setFormDesc(p.description);
+                                      setFormAddOns(p.addOns || []);
                                       setFormPrice(String(p.price));
                                       setFormMediumPrice(p.mediumPrice == null ? "" : String(p.mediumPrice));
                                       setFormLargePrice(p.largePrice == null ? "" : String(p.largePrice));
@@ -1814,6 +1826,7 @@ export default function SalesPos() {
                       try {
                         if (!formName.trim()) throw new Error("Please enter an item name.");
                         const prices = menuPrices(formPrice, formMediumPrice, formLargePrice);
+                        const addOns = normalizeAddOns(formAddOns);
                         if (!branch) throw new Error("Connect to your restaurant before saving menu items.");
                         let matchedCategory = categories.find(c => c.name.toLowerCase() === formCategory.trim().toLowerCase());
                         if (!matchedCategory && formCategory.trim()) {
@@ -1828,7 +1841,7 @@ export default function SalesPos() {
                         const existing = products.find(item => item.id === editingItemId);
                         const saved: Item = await request(editingItemId ? `menu/items/${editingItemId}` : "menu/items", {
                           categoryId: matchedCategory.id, name: formName.trim(), description: formDesc,
-                          ...prices, iconUrl: formEmoji, available: formStatus === "Available",
+                          ...prices, addOns, iconUrl: formEmoji, available: formStatus === "Available",
                           archived: existing?.archived ?? false, version: existing?.version ?? 0,
                         }, editingItemId ? "PUT" : "POST");
                         const updatedItem: Item = { ...existing, ...saved, sku: formSku, emoji: saved.iconUrl || formEmoji, stock: formStatus };
@@ -2053,37 +2066,7 @@ export default function SalesPos() {
                         <div className="card-sub">Paid add-ons & special requests</div>
                       </div>
                     </div>
-                    {formModifiers.map((m, i) => (
-                      <div key={i} className="ingredient-box">
-                        <div>
-                          <Ico name="check" size={14} /> &nbsp; {m}
-                        </div>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => setFormModifiers(formModifiers.filter((_, idx) => idx !== i))}
-                        >
-                          <Ico name="trash" size={13} />
-                        </button>
-                      </div>
-                    ))}
-                    <div className="row" style={{ marginTop: "12px" }}>
-                      <input
-                        className="input"
-                        placeholder="e.g. Extra cheese +250"
-                        value={newModInput}
-                        onChange={(e) => setNewModInput(e.target.value)}
-                      />
-                      <button
-                        className="btn"
-                        onClick={() => {
-                          if (!newModInput.trim()) return;
-                          setFormModifiers([...formModifiers, newModInput.trim()]);
-                          setNewModInput("");
-                        }}
-                      >
-                        <Ico name="plus" size={13} /> Add
-                      </button>
-                    </div>
+                    <MenuExtrasEditor key={editingItemId || "new"} value={formAddOns} onChange={setFormAddOns} />
                   </section>
                 </div>
 
@@ -3416,60 +3399,17 @@ export default function SalesPos() {
               </div>
             </div>
             <div className="line" />
-            <div className="card-title">Sizes & Quantities</div>
-            {sizeOptions(modalItem).map(option => (
-              <div className="settings-option" key={option.size}>
-                <div><strong>{option.label}</strong><small>{money(option.price)} each</small></div>
-                <div className="counter">
-                  <button type="button" className="count-btn" aria-label={`Decrease ${option.label}`} disabled={sizeQuantities[option.size] === 0} onClick={() => setSizeQuantities(current => ({ ...current, [option.size]: Math.max(0, current[option.size] - 1) }))}>−</button>
-                  <input aria-label={`${option.label} quantity`} type="number" min="0" max="999" step="1" value={sizeQuantities[option.size]} style={{ width: "65px" }} onChange={event => setSizeQuantities(current => ({ ...current, [option.size]: Math.max(0, Math.min(999, Math.trunc(Number(event.target.value) || 0))) }))} />
-                  <button type="button" className="count-btn" aria-label={`Increase ${option.label}`} disabled={sizeQuantities[option.size] >= 999} onClick={() => setSizeQuantities(current => ({ ...current, [option.size]: Math.min(999, current[option.size] + 1) }))}>+</button>
-                </div>
-              </div>
-            ))}
-            <div className="row between" style={{ margin: "12px 0" }}><strong>Selected total</strong><strong>{money(sizeOptions(modalItem).reduce((sum, option) => sum + option.price * sizeQuantities[option.size], 0))}</strong></div>
-            <div className="card-title" style={{ marginBottom: "12px" }}>
-              Add-ons & Special Requests
-            </div>
-            {[
-              ["Special Request / Extra", 0],
-            ].map(([label, price], i) => (
-              <label key={i} className="settings-option">
-                <div>
-                  <strong>{label}</strong>
-                  <small>{price ? `+ ${money(price)}` : "No extra charge"}</small>
-                </div>
-                <input
-                  type="checkbox"
-                  style={{ width: "18px", height: "18px", accentColor: "var(--brand)" }}
-                  checked={modalModifiers.includes(label as string)}
-                  onChange={(e) => {
-                    if (e.target.checked) setModalModifiers([...modalModifiers, label as string]);
-                    else setModalModifiers(modalModifiers.filter((m) => m !== label));
-                  }}
-                />
-              </label>
-            ))}
-            <div className="modal-footer">
-              <button className="btn" onClick={() => setActiveModal(null)}>
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  const mods = [
-                    ["Special Request / Extra", 0],
-                  ]
-                    .filter(([label]) => modalModifiers.includes(label as string))
-                    .map(([label, price]) => ({ label: label as string, price: Number(price) }));
-
-                  addToCart(modalItem, mods);
-                }}
-                disabled={!sizeOptions(modalItem).some(option => sizeQuantities[option.size] > 0)}
-              >
-                <Ico name="plus" /> Add to Order
-              </button>
-            </div>
+            <MealConfigurator
+              key={`${modalItem.id}-${editingCartIndex ?? "new"}`}
+              item={modalItem}
+              initial={editingCartIndex == null ? undefined : {
+                size: cart[editingCartIndex].size || "REGULAR", qty: cart[editingCartIndex].qty,
+                baseUnitPrice: cart[editingCartIndex].baseUnitPrice ?? Number(modalItem.price),
+                price: cart[editingCartIndex].price, addOns: cart[editingCartIndex].addOns || [],
+              }}
+              onCancel={() => setActiveModal(null)}
+              onSave={configurations => saveConfigurations(modalItem, configurations)}
+            />
           </div>
         </div>
       )}
@@ -3814,6 +3754,7 @@ export default function SalesPos() {
                     </span>
                     <b>{money(it.price * it.qty)}</b>
                   </div>
+                  {(it.addOns || []).map(extra => <div key={extra.id} className="caption" style={{ paddingLeft: "8px" }}>+ {extraSummary(extra)}</div>)}
                   {it.modifiers.map((m, mi) => (
                     <div key={mi} className="caption" style={{ paddingLeft: "8px" }}>
                       + {m.label}
