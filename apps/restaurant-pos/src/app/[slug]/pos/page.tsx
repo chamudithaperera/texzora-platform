@@ -3283,37 +3283,10 @@ export default function SalesPos() {
 
       {/* 1. Product Modifiers Modal */}
       {activeModal === "product" && modalItem && (
-        <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
-          <div className="modal">
-            <div className="modal-head">
-              <div>
-                <h2>{modalItem.name}</h2>
-                <div className="card-sub">Choose size quantities before adding to sale</div>
-              </div>
-              <button className="icon-btn" onClick={() => setActiveModal(null)}>
-                <Ico name="close" />
-              </button>
-            </div>
-            <div className="row" style={{ alignItems: "flex-start", gap: "16px" }}>
-              <div style={{ width: "130px", flexShrink: 0 }}>
-                <div className="food-visual" style={{ background: modalItem.color || "#eff6ff" }}>
-                  <span><FoodIcon value={modalItem.iconUrl || modalItem.emoji} /></span>
-                </div>
-              </div>
-              <div style={{ flex: 1 }}>
-                <div className="section-heading" style={{ color: "var(--brand)" }}>
-                  {money(modalItem.price)}
-                </div>
-                <p className="caption" style={{ lineHeight: 1.5, margin: "6px 0 10px" }}>
-                  {modalItem.description || "Freshly prepared to order."}
-                </p>
-                <span className="pill good">Available</span>
-              </div>
-            </div>
-            <div className="line" />
+        <div className="item-popup-shade" onClick={(event) => event.target === event.currentTarget && setActiveModal(null)}>
             <MealConfigurator
               key={`${modalItem.id}-${editingCartIndex ?? "new"}`}
-              item={modalItem}
+              item={{ ...modalItem, categoryName: categories.find(category => category.id === modalItem.categoryId)?.name }}
               initial={editingCartIndex == null ? undefined : {
                 size: cart[editingCartIndex].size || "REGULAR", qty: cart[editingCartIndex].qty,
                 baseUnitPrice: cart[editingCartIndex].baseUnitPrice ?? Number(modalItem.price),
@@ -3322,7 +3295,6 @@ export default function SalesPos() {
               onCancel={() => setActiveModal(null)}
               onSave={configurations => saveConfigurations(modalItem, configurations)}
             />
-          </div>
         </div>
       )}
 
