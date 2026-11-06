@@ -16,9 +16,9 @@ public class RuntimeDatabaseGuard implements InitializingBean {
   @Override public void afterPropertiesSet() {
     if(!required)return;
     Boolean unsafe=db.queryForObject("select rolsuper or rolbypassrls or rolcreaterole from pg_roles where rolname=current_user",Boolean.class);
-    Integer protectedTables=db.queryForObject("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('pos_settings','pos_category','pos_item','pos_receipt_counter','pos_sale','pos_sale_line','pos_cash_payment') and c.relrowsecurity and c.relforcerowsecurity and not pg_has_role(current_user,c.relowner,'MEMBER')",Integer.class);
+    Integer protectedTables=db.queryForObject("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('pos_settings','pos_category','pos_item','pos_receipt_counter','pos_sale','pos_sale_line','pos_cash_payment','pos_workspace_state','pos_customer_group','pos_customer') and c.relrowsecurity and c.relforcerowsecurity and not pg_has_role(current_user,c.relowner,'MEMBER')",Integer.class);
     Boolean mutable=db.queryForObject("select has_table_privilege(current_user,'public.pos_sale','UPDATE,DELETE') or has_table_privilege(current_user,'public.pos_sale_line','UPDATE,DELETE') or has_table_privilege(current_user,'public.pos_cash_payment','UPDATE,DELETE')",Boolean.class);
-    if(!Boolean.FALSE.equals(unsafe)||protectedTables==null||protectedTables!=7||!Boolean.FALSE.equals(mutable))
+    if(!Boolean.FALSE.equals(unsafe)||protectedTables==null||protectedTables!=10||!Boolean.FALSE.equals(mutable))
       throw new IllegalStateException("The API requires a restricted non-owner runtime role and enforced POS row-level security.");
   }
 }

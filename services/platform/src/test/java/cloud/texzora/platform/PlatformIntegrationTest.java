@@ -866,6 +866,22 @@ class PlatformIntegrationTest {
   com.fasterxml.jackson.databind.JsonNode posJson(PosFixture f,String method,String path,Object input) throws Exception {
     return json.readTree(mvc.perform(posCall(f,method,path,input)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
   }
+  @Test void posWorkspacePersistsByTenantAndBranchWithOptimisticVersions() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    String root="branches/"+f.branch+"/workspace";
+    assertEquals(0,posJson(f,"GET",root,null).get("states").size());
+    var tables=List.of(Map.of("id","table-1","name","Table 1","floor","Ground Floor","status","available","guests",0));
+    var created=posJson(f,"PUT",root+"/tables",Map.of("payload",tables,"version",0));
+    assertEquals(1,created.get("version").asLong());
+    assertEquals("Table 1",posJson(f,"GET",root,null).get("states").get("tables").get("payload").get(0).get("name").asText());
+    mvc.perform(posCall(f,"PUT",root+"/tables",Map.of("payload",List.of(),"version",0))).andExpect(status().isConflict());
+    var updated=posJson(f,"PUT",root+"/tables",Map.of("payload",List.of(),"version",1));
+    assertEquals(2,updated.get("version").asLong());
+    mvc.perform(posCall(f,"PUT",root+"/unknown",Map.of("payload",List.of(),"version",0))).andExpect(status().isNotFound());
+    mvc.perform(posCall(f,"PUT",root+"/staff",Map.of("payload",Map.of("forged",true),"version",0))).andExpect(status().isBadRequest());
+    mvc.perform(posCall(other,"GET",root,null)).andExpect(status().isNotFound());
+    assertEquals(0,posJson(other,"GET","branches/"+other.branch+"/workspace",null).get("states").size());
+  }
   Map<String,Object> menuItem(UUID category,String price,long version) {
     return Map.of("categoryId",category,"name","Coffee","description","Fresh coffee","price",price,"available",true,"archived",false,"version",version);
   }

@@ -35,7 +35,15 @@ async function proxy(
       new RegExp(`^branches/${uuid}/sales(?:/${uuid}|/by-key/${uuid})?$`).test(
         route,
       ));
-  if (!allowed.has(`${req.method} ${route}`) && !salesRoute) {
+  const workspaceRoute =
+    (req.method === "GET" && new RegExp(`^branches/${uuid}/workspace$`).test(route)) ||
+    (req.method === "PUT" &&
+      new RegExp(`^branches/${uuid}/workspace/(tables|tickets|ingredients|purchases|customers|staff)$`).test(route));
+  const customerRoute =
+    (req.method === "GET" && ["customers", "customer-groups"].includes(route)) ||
+    (req.method === "POST" && ["customers", "customer-groups"].includes(route)) ||
+    (req.method === "PUT" && new RegExp(`^(customers|customer-groups)/${uuid}$`).test(route));
+  if (!allowed.has(`${req.method} ${route}`) && !salesRoute && !workspaceRoute && !customerRoute) {
     return Response.json({ message: "Endpoint not found." }, { status: 404 });
   }
   if (!restaurantSlug(slug))
@@ -90,7 +98,8 @@ async function proxy(
     if (!["http:", "https:"].includes(url.protocol))
       throw new Error("Invalid API protocol");
     const body = req.method === "GET" ? undefined : await req.text();
-    if (body && Buffer.byteLength(body) > 16384)
+    const bodyLimit = workspaceRoute ? 524288 : 16384;
+    if (body && Buffer.byteLength(body) > bodyLimit)
       return Response.json(
         { message: "Request is too large." },
         { status: 413 },

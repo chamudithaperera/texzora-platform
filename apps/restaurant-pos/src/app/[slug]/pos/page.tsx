@@ -126,14 +126,30 @@ type StaffMember = {
 };
 
 type Customer = {
-  id?: string | number;
+  id: string;
   name: string;
+  email?: string;
   phone: string;
+  address?: string;
+  notes?: string;
+  groupId?: string | null;
+  groupName?: string | null;
+  active?: boolean;
+  version: number;
   visits: number;
   spent: number;
   last: string;
   initial: string;
   color: string;
+};
+
+type CustomerGroup = {
+  id: string;
+  name: string;
+  description: string;
+  discountRate: string;
+  active: boolean;
+  version: number;
 };
 
 type PurchaseOrder = {
@@ -201,6 +217,28 @@ function Ico({ name, size = 16, className = "ic" }: { name: string; size?: numbe
 const money = (n: number | string) =>
   "LKR " + Number(n || 0).toLocaleString("en-LK", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+function customerView(record: Record<string, unknown>): Customer {
+  const name = String(record.name || "Customer");
+  const lastVisit = record.lastVisitAt ? new Date(String(record.lastVisitAt)) : null;
+  return {
+    id: String(record.id),
+    name,
+    email: record.email ? String(record.email) : undefined,
+    phone: record.phone ? String(record.phone) : "—",
+    address: record.address ? String(record.address) : "",
+    notes: record.notes ? String(record.notes) : "",
+    groupId: record.groupId ? String(record.groupId) : null,
+    groupName: record.groupName ? String(record.groupName) : null,
+    active: record.active !== false,
+    version: Number(record.version || 0),
+    visits: Number(record.visits || 0),
+    spent: Number(record.spent || 0),
+    last: lastVisit && !Number.isNaN(lastVisit.valueOf()) ? lastVisit.toLocaleDateString("en-LK") : "Never",
+    initial: name.slice(0, 2).toUpperCase(),
+    color: "#ffedd5",
+  };
+}
+
 const routes = [
   { id: "dashboard", name: "Dashboard", icon: "dashboard", section: "overview" },
   { id: "pos", name: "POS Billing", icon: "pos", section: "operations" },
@@ -217,6 +255,14 @@ const routes = [
   { id: "qr", name: "QR Ordering", icon: "qr", section: "settings" },
   { id: "settings", name: "Restaurant Settings", icon: "settings", section: "settings" },
 ];
+
+const workspaceNamespaces = new Set([
+  "tables",
+  "tickets",
+  "ingredients",
+  "purchases",
+  "staff",
+]);
 
 function getStoredInit<T>(slug: string, key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -235,6 +281,9 @@ export default function SalesPos() {
   // App routing and shell state
   const [route, setRoute] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
   const [toastMessage, setToastMessage] = useState("");
 
   // Backend sync state
@@ -285,6 +334,7 @@ export default function SalesPos() {
 
   const [purchases, setPurchases] = useState<PurchaseOrder[]>(() => getStoredInit(slug, "purchases", []));
   const [customers, setCustomers] = useState<Customer[]>(() => getStoredInit(slug, "customers", []));
+  const [customerGroups, setCustomerGroups] = useState<CustomerGroup[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>(() => getStoredInit(slug, "staff", []));
   const [analyticsPeriod, setAnalyticsPeriod] = useState("This Week");
 
@@ -297,6 +347,8 @@ export default function SalesPos() {
   const [viewOrderDetails, setViewOrderDetails] = useState<OrderRecord | null>(null);
   const [viewCustomerDetails, setViewCustomerDetails] = useState<Customer | null>(null);
   const [staffModalIndex, setStaffModalIndex] = useState<number | null>(null);
+  const workspaceVersions = useRef<Record<string, number>>({});
+  const workspaceQueues = useRef<Record<string, Promise<void>>>({});
 
   // Menu Add / Edit Form State
   const [editingItemId, setEditingItemId] = useState<string | number | null>(null);
@@ -322,6 +374,19 @@ export default function SalesPos() {
     const t = setTimeout(() => setToastMessage(""), 4000);
     return () => clearTimeout(t);
   }, [toastMessage]);
+
+  useEffect(() => {
+    const shortcuts = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen(true);
+      } else if (event.key === "Escape") {
+        setCommandOpen(false);
+      }
+    };
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  }, []);
 
   // Handle URL hash navigation
   useEffect(() => {
@@ -368,8 +433,28 @@ export default function SalesPos() {
       } catch {
         // Ignore quota limits
       }
+
+      if (!branch || !workspaceNamespaces.has(key)) return;
+      const stateKey = `${branch}:${key}`;
+      const previous = workspaceQueues.current[stateKey] || Promise.resolve();
+      const next = previous
+        .catch(() => undefined)
+        .then(async () => {
+          const saved = await request(
+            `branches/${branch}/workspace/${key}`,
+            { payload: data, version: workspaceVersions.current[stateKey] || 0 },
+            "PUT",
+          );
+          workspaceVersions.current[stateKey] = Number(saved.version);
+        })
+        .catch((error) => {
+          if (error instanceof ApiError && error.status === 409) {
+            showToast("This workspace changed on another device. Reload before making more changes.");
+          }
+        });
+      workspaceQueues.current[stateKey] = next;
     },
-    [slug]
+    [branch, request, showToast, slug]
   );
 
   // Sync initial backend context & real menu / settings if present
@@ -404,10 +489,45 @@ export default function SalesPos() {
           return prev;
         });
 
-        const [menuData, configData] = await Promise.all([
+        const [menuData, configData, customerData, groupData] = await Promise.all([
           request("menu").catch(() => null),
           request("settings").catch(() => null),
+          request("customers").catch(() => null),
+          request("customer-groups").catch(() => null),
         ]);
+
+        const workspace = activeBranchId
+          ? await request(`branches/${activeBranchId}/workspace`).catch(() => null)
+          : null;
+        if (workspace?.states) {
+          const restore = <T,>(key: string, setter: (value: T) => void) => {
+            const saved = workspace.states[key];
+            if (!saved || !Array.isArray(saved.payload)) return;
+            workspaceVersions.current[`${activeBranchId}:${key}`] = Number(saved.version);
+            setter(saved.payload as T);
+            try {
+              localStorage.setItem(`texzora-pos:${slug}:${key}`, JSON.stringify(saved.payload));
+            } catch {
+              // The server remains authoritative if the browser cache is full.
+            }
+          };
+          restore<TableRecord[]>("tables", setTablesList);
+          restore<Ticket[]>("tickets", setTickets);
+          restore<Ingredient[]>("ingredients", setIngredients);
+          restore<PurchaseOrder[]>("purchases", setPurchases);
+          restore<StaffMember[]>("staff", setStaff);
+        }
+
+        if (customerData?.items) {
+          const savedCustomers = customerData.items.map((item: Record<string, unknown>) => customerView(item));
+          setCustomers(savedCustomers);
+          try {
+            localStorage.setItem(`texzora-pos:${slug}:customers`, JSON.stringify(savedCustomers));
+          } catch {
+            // Server data remains authoritative.
+          }
+        }
+        if (groupData?.items) setCustomerGroups(groupData.items);
 
         if (menuData?.categories) {
           setCategories(menuData.categories);
@@ -622,13 +742,22 @@ export default function SalesPos() {
   return (
     <div id="pos-root">
       {/* Sidebar Navigation */}
-      <aside className={`sidebar ${sidebarOpen ? "open" : ""}`} id="sidebar">
+      <aside className={`sidebar ${sidebarOpen ? "open" : ""} ${sidebarCollapsed ? "collapsed" : ""}`} id="sidebar">
         <div className="brand-wrap">
           <span className="pos-brand-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/texzora-cloud-wordmark.png" alt="TexZora Cloud" width={2172} height={724} className="sidebar-logo" />
           </span>
+          <span className="collapsed-mark">TZ</span>
           <div className="brand-cap" style={{ marginTop: "2px", fontSize: "9px", letterSpacing: "3px", color: "#94a3b8" }}>RESTAURANT OS</div>
+          <button
+            className="sidebar-toggle"
+            type="button"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setSidebarCollapsed((value) => !value)}
+          >
+            <Ico name="chevron" size={14} />
+          </button>
         </div>
 
         <div className="restaurant-mini" onClick={() => navigate("settings")}>
@@ -766,6 +895,12 @@ export default function SalesPos() {
               <h1>{currentRouteMeta.name}</h1>
             </div>
           </div>
+
+          <button className="command-trigger" type="button" onClick={() => setCommandOpen(true)}>
+            <Ico name="search" size={15} />
+            <span>Search pages and actions…</span>
+            <kbd>⌘ K</kbd>
+          </button>
 
           <div className="top-right">
             <span className="pill good">
@@ -4332,6 +4467,47 @@ export default function SalesPos() {
           >
             <Ico name="close" size={12} />
           </button>
+        </div>
+      )}
+
+      {commandOpen && (
+        <div className="command-shade" onClick={(event) => event.target === event.currentTarget && setCommandOpen(false)}>
+          <section className="command-palette" role="dialog" aria-modal="true" aria-label="POS command palette">
+            <div className="command-input-wrap">
+              <Ico name="search" size={18} />
+              <input
+                autoFocus
+                value={commandQuery}
+                onChange={(event) => setCommandQuery(event.target.value)}
+                placeholder="Search pages and actions…"
+              />
+              <kbd>ESC</kbd>
+            </div>
+            <div className="command-results">
+              <div className="command-section-label">Pages</div>
+              {routes
+                .filter((item) => `${item.name} ${item.section}`.toLowerCase().includes(commandQuery.trim().toLowerCase()))
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={route === item.id ? "is-active" : ""}
+                    onClick={() => {
+                      navigate(item.id);
+                      setCommandOpen(false);
+                      setCommandQuery("");
+                    }}
+                  >
+                    <span className="command-icon"><Ico name={item.icon} size={16} /></span>
+                    <span><strong>{item.name}</strong><small>{item.section}</small></span>
+                    <Ico name="chevron" size={13} />
+                  </button>
+                ))}
+              {routes.every((item) => !`${item.name} ${item.section}`.toLowerCase().includes(commandQuery.trim().toLowerCase())) && (
+                <div className="command-empty">No matching POS page.</div>
+              )}
+            </div>
+          </section>
         </div>
       )}
 
