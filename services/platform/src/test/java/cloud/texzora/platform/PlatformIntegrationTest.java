@@ -908,6 +908,117 @@ class PlatformIntegrationTest {
     mvc.perform(posCall(other,"PUT","customer-groups/"+groupId,Map.of(
         "name","Forged","description","","discountRate","0","active",true,"version",0))).andExpect(status().isConflict());
   }
+  @Test void posSuppliersAndPurchaseOrdersCalculateReceiveAndIsolate() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    var ingredient=posJson(f,"POST","branches/"+f.branch+"/ingredients",Map.of(
+        "name","Tomatoes","category","Produce","unit","kg","reorderLevel","2.000","unitCost","80.00",
+        "initialQuantity","1.000","active",true,"version",0));
+    String ingredientId=ingredient.get("id").asText();
+    var supplier=posJson(f,"POST","suppliers",Map.of(
+        "name","Fresh Foods","contactPerson","Sam","email","ORDERS@FRESH.TEST","phone","0112345678",
+        "address","Colombo","taxNumber","VAT-1","notes","Morning delivery","active",true,"version",0));
+    assertEquals("orders@fresh.test",supplier.get("email").asText());
+    String supplierId=supplier.get("id").asText();
+    var trackedLine=new HashMap<String,Object>();trackedLine.put("ingredientId",ingredientId);
+    trackedLine.put("description","Tomatoes");trackedLine.put("quantity","2.500");trackedLine.put("unitCost","100.00");
+    var lines=List.of(
+        trackedLine,
+        Map.of("description","Cheese","quantity","3.000","unitCost","250.00"));
+    var input=Map.of("supplierId",supplierId,"orderDate","2026-11-06","expectedDate","2026-11-07",
+        "taxRate","10.00","notes","Kitchen stock","lines",lines);
+    String path="branches/"+f.branch+"/purchases";
+    var purchase=posJson(f,"POST",path,input);String purchaseId=purchase.get("id").asText();
+    assertEquals("PO-000001",purchase.get("number").asText());
+    assertEquals("1000.00",purchase.get("subtotal").asText());assertEquals("100.00",purchase.get("tax").asText());
+    assertEquals("1100.00",purchase.get("total").asText());assertEquals(2,purchase.get("itemCount").asInt());
+    assertEquals(1,posJson(f,"GET",path,null).get("items").size());
+    assertEquals(0,posJson(other,"GET","branches/"+other.branch+"/purchases",null).get("items").size());
+    mvc.perform(posCall(other,"GET",path,null)).andExpect(status().isNotFound());
+    var received=posJson(f,"POST",path+"/"+purchaseId+"/receive",Map.of());
+    assertEquals("RECEIVED",received.get("status").asText());
+    assertEquals(received.get("lines").get(0).get("quantity").asText(),received.get("lines").get(0).get("receivedQuantity").asText());
+    mvc.perform(posCall(f,"POST",path+"/"+purchaseId+"/receive",Map.of())).andExpect(status().isConflict());
+    var stocked=posJson(f,"GET","branches/"+f.branch+"/ingredients",null).get("items").get(0);
+    assertEquals("3.500",stocked.get("quantity").asText());
+    assertEquals(1,db.queryForObject("select count(*) from pos_stock_movement where movement_type='PURCHASE_RECEIPT'",Integer.class));
+    mvc.perform(posCall(f,"POST",path+"/"+purchaseId+"/cancel",Map.of())).andExpect(status().isConflict());
+    mvc.perform(posCall(f,"POST",path,Map.of("supplierId",supplierId,"orderDate","2026-11-07","expectedDate","2026-11-06",
+        "taxRate","0","notes","","lines",lines))).andExpect(status().isBadRequest());
+    assertEquals(1,db.queryForObject("select count(*) from pos_purchase",Integer.class));
+  }
+  @Test void posInventoryLedgerAdjustsStockAndIsolatesTenants() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    String root="branches/"+f.branch+"/ingredients";
+    var created=posJson(f,"POST",root,Map.of(
+        "name","Mozzarella","category","Dairy","unit","kg","reorderLevel","3.000","unitCost","900.00",
+        "initialQuantity","10.000","active",true,"version",0));
+    String id=created.get("id").asText();assertEquals("10.000",created.get("quantity").asText());
+    assertEquals(1,posJson(f,"GET","branches/"+f.branch+"/stock-movements",null).get("items").size());
+    var received=posJson(f,"POST",root+"/"+id+"/adjust",Map.of("quantity","2.500","reason","MANUAL_RECEIPT","note","Delivery"));
+    assertEquals("12.500",received.get("quantity").asText());
+    var corrected=posJson(f,"POST",root+"/"+id+"/adjust",Map.of("quantity","-1.000","reason","COUNT_CORRECTION","note","Count"));
+    assertEquals("11.500",corrected.get("quantity").asText());
+    var wasted=posJson(f,"POST",root+"/"+id+"/adjust",Map.of("quantity","-0.500","reason","WASTE","note","Spoilage"));
+    assertEquals("11.000",wasted.get("quantity").asText());
+    mvc.perform(posCall(f,"POST",root+"/"+id+"/adjust",Map.of("quantity","-99","reason","COUNT_CORRECTION","note","Invalid"))).andExpect(status().isConflict());
+    mvc.perform(posCall(f,"POST",root+"/"+id+"/adjust",Map.of("quantity","1","reason","WASTE","note","Invalid"))).andExpect(status().isBadRequest());
+    assertEquals(4,posJson(f,"GET","branches/"+f.branch+"/stock-movements",null).get("items").size());
+    assertEquals(0,posJson(other,"GET","branches/"+other.branch+"/ingredients",null).get("items").size());
+    mvc.perform(posCall(other,"POST","branches/"+other.branch+"/ingredients/"+id+"/adjust",Map.of("quantity","1","reason","MANUAL_RECEIPT","note","Forged"))).andExpect(status().isNotFound());
+  }
+  @Test void posRecipesPersistAndConsumeStockExactlyOnce() throws Exception {
+    var f=posFixture("pizzapalace");
+    var ingredient=posJson(f,"POST","branches/"+f.branch+"/ingredients",Map.of(
+        "name","Pizza Dough","category","Prep","unit","pcs","reorderLevel","1.000","unitCost","120.00",
+        "initialQuantity","5.000","active",true,"version",0));
+    String ingredientId=ingredient.get("id").asText();
+    UUID category=UUID.fromString(posJson(f,"POST","menu/categories",Map.of("name","Pizza","archived",false,"version",0)).get("id").asText());
+    var itemInput=new HashMap<String,Object>(menuItem(category,"1000.00",0));
+    itemInput.put("recipe",List.of(Map.of("ingredientId",ingredientId,"quantity","1.500")));
+    var item=posJson(f,"POST","menu/items",itemInput);String itemId=item.get("id").asText();
+    assertEquals(ingredientId,item.get("recipe").get(0).get("ingredientId").asText());
+    assertEquals("1.500",posJson(f,"GET","menu",null).get("items").get(0).get("recipe").get(0).get("quantity").asText());
+    var quote=Map.of("lines",List.of(Map.of("itemId",itemId,"quantity",2,"version",0)),"settingsVersion",0);
+    var payment=Map.of("quote",quote,"expectedTotal","2000.00","tendered","2000.00");
+    UUID key=UUID.randomUUID();
+    String sales="branches/"+f.branch+"/sales";
+    mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk());
+    var board=posJson(f,"GET","branches/"+f.branch+"/kitchen-tickets",null);assertEquals(1,board.get("items").size());
+    var kitchenTicket=board.get("items").get(0);String kitchenId=kitchenTicket.get("id").asText();assertEquals(1,kitchenTicket.get("lines").size());
+    var preparing=posJson(f,"PUT","branches/"+f.branch+"/kitchen-tickets/"+kitchenId,Map.of("status","PREPARING","version",0));
+    assertEquals("PREPARING",preparing.get("status").asText());
+    mvc.perform(posCall(f,"PUT","branches/"+f.branch+"/kitchen-tickets/"+kitchenId,Map.of("status","READY","version",0))).andExpect(status().isConflict());
+    posJson(f,"PUT","branches/"+f.branch+"/kitchen-tickets/"+kitchenId,Map.of("status","READY","version",1));
+    posJson(f,"PUT","branches/"+f.branch+"/kitchen-tickets/"+kitchenId,Map.of("status","COMPLETED","version",2));
+    assertEquals(0,posJson(f,"GET","branches/"+f.branch+"/kitchen-tickets",null).get("items").size());
+    var stocked=posJson(f,"GET","branches/"+f.branch+"/ingredients",null).get("items").get(0);
+    assertEquals("2.000",stocked.get("quantity").asText());
+    assertEquals("-3.000",posJson(f,"GET","branches/"+f.branch+"/stock-movements",null).get("items").get(0).get("quantity").asText());
+    mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",key)).andExpect(status().isOk());
+    assertEquals("2.000",posJson(f,"GET","branches/"+f.branch+"/ingredients",null).get("items").get(0).get("quantity").asText());
+    mvc.perform(posCall(f,"POST",sales,payment).header("Idempotency-Key",UUID.randomUUID())).andExpect(status().isConflict());
+    assertEquals(1,db.queryForObject("select count(*) from pos_sale",Integer.class));
+    assertEquals(1,db.queryForObject("select count(*) from pos_stock_movement where movement_type='SALE_CONSUMPTION'",Integer.class));
+  }
+  @Test void posFloorPlanPersistsVersionsAndTenantScope() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");String root="branches/"+f.branch;
+    assertEquals(0,posJson(f,"GET",root+"/floor-plan",null).get("floors").size());
+    var floor=posJson(f,"POST",root+"/floors",Map.of("name","Ground Floor","sortOrder",0,"active",true,"version",0));
+    String floorId=floor.get("id").asText();
+    var input=new HashMap<String,Object>();input.put("floorId",floorId);input.put("name","Table 01");input.put("capacity",4);
+    input.put("status","AVAILABLE");input.put("active",true);input.put("version",0);
+    var table=posJson(f,"POST",root+"/tables",input);String tableId=table.get("id").asText();
+    assertEquals("Ground Floor",table.get("floor").asText());assertEquals("AVAILABLE",table.get("status").asText());
+    input.put("status","OCCUPIED");
+    var occupied=posJson(f,"PUT",root+"/tables/"+tableId,input);
+    assertEquals("OCCUPIED",occupied.get("status").asText());assertEquals(1,occupied.get("version").asLong());
+    mvc.perform(posCall(f,"PUT",root+"/tables/"+tableId,input)).andExpect(status().isConflict());
+    var plan=posJson(f,"GET",root+"/floor-plan",null);assertEquals(1,plan.get("floors").size());assertEquals(1,plan.get("tables").size());
+    assertEquals(0,posJson(other,"GET","branches/"+other.branch+"/floor-plan",null).get("tables").size());
+    input.put("version",1);
+    mvc.perform(posCall(other,"POST","branches/"+other.branch+"/tables",input)).andExpect(status().isNotFound());
+    mvc.perform(posCall(other,"GET",root+"/floor-plan",null)).andExpect(status().isNotFound());
+  }
   Map<String,Object> menuItem(UUID category,String price,long version) {
     return Map.of("categoryId",category,"name","Coffee","description","Fresh coffee","price",price,"available",true,"archived",false,"version",version);
   }

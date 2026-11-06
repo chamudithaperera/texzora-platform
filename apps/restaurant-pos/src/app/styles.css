@@ -1637,6 +1637,26 @@ textarea {
   margin-top: 18px;
 }
 
+.po-lines { display: grid; gap: 8px; margin-top: 10px; }
+.po-line {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.2fr) minmax(180px, 1.6fr) minmax(90px, .7fr) minmax(110px, .8fr) minmax(100px, auto) 36px;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fafafa;
+}
+.po-line > strong { align-self: center; text-align: right; font-size: 12px; }
+.po-total-row { display: flex; justify-content: flex-end; gap: 24px; padding: 14px 4px 0; color: var(--muted); }
+.po-total-row strong { min-width: 120px; text-align: right; color: var(--ink); font-size: 15px; }
+
+@media (max-width: 720px) {
+  .po-line { grid-template-columns: 1fr 1fr; }
+  .po-line .field:first-child { grid-column: 1 / -1; }
+}
+
 .command-shade {
   position: fixed;
   inset: 0;

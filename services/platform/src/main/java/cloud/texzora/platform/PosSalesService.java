@@ -25,8 +25,9 @@ public class PosSalesService {
   private final ObjectMapper json; private final Secrets secrets;
   public PosSalesService(PosAccess access,JdbcTemplate db,AuditService audit,ObjectMapper json,Secrets secrets) { this.access=access;this.db=db;this.audit=audit;this.json=json;this.secrets=secrets; }
   public record CategoryInput(@NotBlank @Size(max=100) String name,boolean archived,@Min(0) long version) {}
-  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,@Size(max=10000) String iconUrl,JsonNode mediumPrice,JsonNode largePrice,@Size(max=50) List<@Valid AddOnInput> addOns,boolean available,boolean archived,@Min(0) long version) {}
+  public record ItemInput(@NotNull UUID categoryId,@NotBlank @Size(max=120) String name,@NotNull @Size(max=500) String description,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price,@Size(max=10000) String iconUrl,JsonNode mediumPrice,JsonNode largePrice,@Size(max=50) List<@Valid AddOnInput> addOns,@Size(max=100) List<@Valid RecipeInput> recipe,boolean available,boolean archived,@Min(0) long version) {}
   public record AddOnInput(@NotNull UUID id,@NotBlank @Size(max=100) String name,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal price) {}
+  public record RecipeInput(@NotNull UUID ingredientId,@NotNull @DecimalMin("0.001") @Digits(integer=11,fraction=3) BigDecimal quantity) {}
   public record SelectedAddOn(@NotNull UUID addOnId,@Min(1) @Max(999) int quantity,@NotNull @DecimalMin("0") @DecimalMax("99999999.99") @Digits(integer=8,fraction=2) BigDecimal unitPrice) {}
   public record SettingsInput(@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal taxRate,@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3,fraction=2) BigDecimal serviceRate,@Min(0) long version) {}
   public enum MenuSize { REGULAR, MEDIUM, LARGE }
@@ -46,7 +47,7 @@ public class PosSalesService {
   }
   public record QuoteInput(@NotEmpty @Size(max=100) List<@Valid LineInput> lines,@Min(0) long settingsVersion) {}
   public enum OrderType { DINE_IN, TAKEAWAY, DELIVERY, COUNTER }
-  public record PaymentInput(@NotNull @Valid QuoteInput quote,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal expectedTotal,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal tendered,OrderType orderType) {
+  public record PaymentInput(@NotNull @Valid QuoteInput quote,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal expectedTotal,@NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12,fraction=2) BigDecimal tendered,OrderType orderType,@Size(max=100) String tableName,UUID customerId) {
     public PaymentInput { if(orderType==null) orderType=OrderType.TAKEAWAY; }
   }
   record Scope(Tenant tenant,OwnerIdentity owner) {}
@@ -82,9 +83,23 @@ public class PosSalesService {
   }
   private static final String CATEGORY="select id,name,archived,version from pos_category where tenant_id=?";
   private static final String ITEM="select id,category_id as \"categoryId\",name,description,icon_url as \"iconUrl\",add_ons::text as \"addOns\",price::text as price,medium_price::text as \"mediumPrice\",large_price::text as \"largePrice\",available,archived,version from pos_item where tenant_id=?";
+  private Map<String,Object> itemWithRecipe(UUID tenant,UUID id) {
+    var item=one(ITEM+" and id=?",tenant,id);
+    item.put("recipe",db.queryForList("select r.ingredient_id as \"ingredientId\",i.name,i.unit,r.quantity::text as quantity " +
+        "from pos_recipe_component r join pos_ingredient i on i.tenant_id=r.tenant_id and i.id=r.ingredient_id " +
+        "where r.tenant_id=? and r.item_id=? order by lower(i.name),i.id",tenant,id));
+    return item;
+  }
   private Map<String,Object> settings(UUID tenant) { return one("select tax_rate::text as \"taxRate\",service_rate::text as \"serviceRate\",version from pos_settings where tenant_id=?",tenant); }
   public Object menu(HttpServletRequest req,String slug,String principal) {
-    var s=scope(req,slug,principal);return Map.of("categories",db.queryForList(CATEGORY+" order by name,id",s.tenant.id),"items",db.queryForList(ITEM+" order by name,id",s.tenant.id).stream().map(this::itemRow).toList());
+    var s=scope(req,slug,principal);var items=db.queryForList(ITEM+" order by name,id",s.tenant.id).stream().map(this::itemRow).toList();
+    var recipes=db.queryForList("select r.item_id as \"itemId\",r.ingredient_id as \"ingredientId\",i.name,i.unit,r.quantity::text as quantity " +
+        "from pos_recipe_component r join pos_ingredient i on i.tenant_id=r.tenant_id and i.id=r.ingredient_id " +
+        "where r.tenant_id=? order by lower(i.name),i.id",s.tenant.id);
+    var byItem=new HashMap<UUID,List<Map<String,Object>>>();
+    for(var recipe:recipes)byItem.computeIfAbsent((UUID)recipe.get("itemId"),ignored->new ArrayList<>()).add(recipe);
+    for(var item:items)item.put("recipe",byItem.getOrDefault((UUID)item.get("id"),List.of()));
+    return Map.of("categories",db.queryForList(CATEGORY+" order by name,id",s.tenant.id),"items",items);
   }
   public Object category(HttpServletRequest req,String slug,String principal,UUID id,CategoryInput in) {
     var s=scope(req,slug,principal);
@@ -99,7 +114,18 @@ public class PosSalesService {
     String extras=in.addOns==null?"[]":addOnsJson(in.addOns);
     if(id==null){id=UUID.randomUUID();db.update("insert into pos_item(id,tenant_id,category_id,name,description,price,icon_url,medium_price,large_price,add_ons,available,archived) values (?,?,?,?,?,?,?,?,?,?::jsonb,?,?)",id,s.tenant.id,in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,medium,large,extras,in.available,in.archived);}
     else if(db.update("update pos_item set category_id=?,name=?,description=?,price=?,icon_url=coalesce(?,icon_url),medium_price=case when ? then ? else medium_price end,large_price=case when ? then ? else large_price end,add_ons=case when ? then ?::jsonb else add_ons end,available=?,archived=?,version=version+1 where tenant_id=? and id=? and version=?",in.categoryId,in.name.trim(),in.description.trim(),in.price,in.iconUrl,in.mediumPrice!=null,medium,in.largePrice!=null,large,in.addOns!=null,extras,in.available,in.archived,s.tenant.id,id,in.version)!=1)throw new Problem(409,"Item changed or unavailable. Reload and try again.");
-    audit.record("POS Item Updated",s.tenant.id,id.toString());return one(ITEM+" and id=?",s.tenant.id,id);
+    if(in.recipe!=null) {
+      var ids=new HashSet<UUID>();
+      for(var component:in.recipe) {
+        if(!ids.add(component.ingredientId))throw new Problem(400,"Recipe ingredients must be unique.");
+        Integer found=db.queryForObject("select count(*) from pos_ingredient where tenant_id=? and id=? and active",Integer.class,s.tenant.id,component.ingredientId);
+        if(found==null||found!=1)throw new Problem(404,"Recipe ingredient not found.");
+      }
+      db.update("delete from pos_recipe_component where tenant_id=? and item_id=?",s.tenant.id,id);
+      for(var component:in.recipe)db.update("insert into pos_recipe_component(id,tenant_id,item_id,ingredient_id,quantity) values (?,?,?,?,?)",
+          UUID.randomUUID(),s.tenant.id,id,component.ingredientId,component.quantity);
+    }
+    audit.record("POS Item Updated",s.tenant.id,id.toString());return itemWithRecipe(s.tenant.id,id);
   }
   public Object settings(HttpServletRequest req,String slug,String principal){return settings(scope(req,slug,principal).tenant.id);}
   public Object settings(HttpServletRequest req,String slug,String principal,SettingsInput in){
@@ -157,17 +183,47 @@ public class PosSalesService {
     var quote=calculate(s.tenant.id,input.quote);var total=new BigDecimal((String)quote.get("total"));
     if(total.compareTo(input.expectedTotal)!=0)throw new Problem(409,"Total changed. Review the new quote before paying.");
     if(input.tendered.compareTo(total)<0)throw new Problem(400,"Tendered cash is less than the sale total.");
-    var change=input.tendered.subtract(total);UUID id=UUID.randomUUID();long number=((Number)counter.get("next_number")).longValue();
+    String customerName="Walk-in Customer";
+    if(input.customerId!=null) {
+      var customer=db.queryForList("select name from pos_customer where tenant_id=? and id=? and active for share",s.tenant.id,input.customerId);
+      if(customer.size()!=1)throw new Problem(404,"Customer not found.");customerName=(String)customer.get(0).get("name");
+    }
+    var change=input.tendered.subtract(total);UUID id=UUID.randomUUID();UUID ticketId=UUID.randomUUID();long number=((Number)counter.get("next_number")).longValue();
     var details=one("select name,address from branch where tenant_id=? and id=?",s.tenant.id,branch);
     var receipt=new LinkedHashMap<String,Object>(quote);
-    receipt.put("id",id);receipt.put("branchId",branch);receipt.put("receiptNumber",String.format("R-%06d",number));receipt.put("createdAt",Instant.now().toString());
+    receipt.put("id",id);receipt.put("branchId",branch);receipt.put("receiptNumber",String.format("R-%06d",number));receipt.put("kitchenTicketId",ticketId);receipt.put("kitchenTicketNumber",String.format("KOT-%06d",number));receipt.put("createdAt",Instant.now().toString());
     receipt.put("restaurantName",s.tenant.restaurantName);receipt.put("restaurantAddress",s.tenant.address);receipt.put("phone",s.tenant.phone);receipt.put("logo",s.tenant.logoData==null?"":s.tenant.logoData);
-    receipt.put("branchName",details.get("name"));receipt.put("branchAddress",details.get("address"));receipt.put("cashier",s.owner.username);receipt.put("orderType",input.orderType.name());receipt.put("paymentMethod","CASH");receipt.put("tendered",money(input.tendered));receipt.put("change",money(change));
-    db.update("insert into pos_sale(id,tenant_id,branch_id,receipt_number,idempotency_key,request_hash,cashier_id,subtotal,tax,service_charge,total,receipt) values (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",id,s.tenant.id,branch,number,key,hash,s.owner.id,new BigDecimal((String)quote.get("subtotal")),new BigDecimal((String)quote.get("tax")),new BigDecimal((String)quote.get("serviceCharge")),total,encode(receipt));
+    receipt.put("branchName",details.get("name"));receipt.put("branchAddress",details.get("address"));receipt.put("cashier",s.owner.username);receipt.put("customerId",input.customerId==null?"":input.customerId);receipt.put("customerName",customerName);receipt.put("orderType",input.orderType.name());receipt.put("tableName",input.tableName==null?"":input.tableName.trim());receipt.put("paymentMethod","CASH");receipt.put("tendered",money(input.tendered));receipt.put("change",money(change));
+    db.update("insert into pos_sale(id,tenant_id,branch_id,receipt_number,idempotency_key,request_hash,cashier_id,customer_id,subtotal,tax,service_charge,total,receipt) values (?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",id,s.tenant.id,branch,number,key,hash,s.owner.id,input.customerId,new BigDecimal((String)quote.get("subtotal")),new BigDecimal((String)quote.get("tax")),new BigDecimal((String)quote.get("serviceCharge")),total,encode(receipt));
+    db.update("insert into pos_kitchen_ticket(id,tenant_id,branch_id,sale_id,ticket_number,table_name,order_type,station) values (?,?,?,?,?,?,?,'Hot kitchen')",
+        ticketId,s.tenant.id,branch,id,number,input.tableName==null||input.tableName.isBlank()?null:input.tableName.trim(),input.orderType.name());
     for(var line:(List<?>)quote.get("lines")){
-      var l=(Map<?,?>)line;db.update("insert into pos_sale_line(id,tenant_id,sale_id,item_id,name,size,quantity,unit_price,line_total,base_unit_price,add_ons) values (?,?,?,?,?,?,?,?,?,?,?::jsonb)",UUID.randomUUID(),s.tenant.id,id,l.get("itemId"),l.get("name"),l.get("size"),l.get("quantity"),new BigDecimal(l.get("unitPrice").toString()),new BigDecimal(l.get("lineTotal").toString()),new BigDecimal(l.get("baseUnitPrice").toString()),encode(l.get("addOns")));
+      var l=(Map<?,?>)line;UUID saleLineId=UUID.randomUUID();
+      db.update("insert into pos_sale_line(id,tenant_id,sale_id,item_id,name,size,quantity,unit_price,line_total,base_unit_price,add_ons) values (?,?,?,?,?,?,?,?,?,?,?::jsonb)",saleLineId,s.tenant.id,id,l.get("itemId"),l.get("name"),l.get("size"),l.get("quantity"),new BigDecimal(l.get("unitPrice").toString()),new BigDecimal(l.get("lineTotal").toString()),new BigDecimal(l.get("baseUnitPrice").toString()),encode(l.get("addOns")));
+      var notes=new ArrayList<String>();
+      for(var value:(List<?>)l.get("addOns")){var extra=(Map<?,?>)value;notes.add(extra.get("quantity")+"× "+extra.get("name"));}
+      String lineName=l.get("name")+("REGULAR".equals(l.get("size"))?"":" ("+l.get("size")+")");
+      String note=String.join(", ",notes);if(note.length()>500)note=note.substring(0,500);
+      db.update("insert into pos_kitchen_ticket_line(id,tenant_id,ticket_id,sale_line_id,name,quantity,note) values (?,?,?,?,?,?,?)",
+          UUID.randomUUID(),s.tenant.id,ticketId,saleLineId,lineName,l.get("quantity"),note);
+    }
+    var consumption=db.queryForList("select r.ingredient_id,sum(r.quantity*l.quantity) as quantity,i.unit_cost " +
+        "from pos_sale_line l join pos_recipe_component r on r.tenant_id=l.tenant_id and r.item_id=l.item_id " +
+        "join pos_ingredient i on i.tenant_id=r.tenant_id and i.id=r.ingredient_id " +
+        "where l.tenant_id=? and l.sale_id=? group by r.ingredient_id,i.unit_cost order by r.ingredient_id",s.tenant.id,id);
+    for(var value:consumption) {
+      UUID ingredient=(UUID)value.get("ingredient_id");BigDecimal quantity=(BigDecimal)value.get("quantity");
+      db.update("insert into pos_stock_balance(tenant_id,branch_id,ingredient_id) values (?,?,?) on conflict do nothing",s.tenant.id,branch,ingredient);
+      if(db.update("update pos_stock_balance set quantity=quantity-?,version=version+1,updated_at=now() " +
+          "where tenant_id=? and branch_id=? and ingredient_id=? and quantity>=?",quantity,s.tenant.id,branch,ingredient,quantity)!=1)
+        throw new Problem(409,"Insufficient ingredient stock. Restock inventory and retry checkout.");
+      db.update("insert into pos_stock_movement(id,tenant_id,branch_id,ingredient_id,movement_type,quantity,unit_cost," +
+              "reference_type,reference_id,note,created_by) values (?,?,?,?,'SALE_CONSUMPTION',?,?,'SALE',?,'Recipe consumption',?)",
+          UUID.randomUUID(),s.tenant.id,branch,ingredient,quantity.negate(),value.get("unit_cost"),id,s.owner.id);
     }
     db.update("insert into pos_cash_payment(id,tenant_id,sale_id,amount,tendered,change) values (?,?,?,?,?,?)",UUID.randomUUID(),s.tenant.id,id,total,input.tendered,change);
+    if(input.customerId!=null)db.update("update pos_customer set visit_count=visit_count+1,lifetime_spend=lifetime_spend+?,last_visit_at=now(),version=version+1,updated_at=now() where tenant_id=? and id=?",
+        total,s.tenant.id,input.customerId);
     db.update("update pos_receipt_counter set next_number=next_number+1 where tenant_id=? and branch_id=?",s.tenant.id,branch);
     var overrides=new ArrayList<Map<String,Object>>();
     for(var value:(List<?>)quote.get("lines")) {

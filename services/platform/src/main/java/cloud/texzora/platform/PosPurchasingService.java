@@ -28,6 +28,7 @@ public class PosPurchasingService {
 
   public record PurchaseLineInput(
       UUID itemId,
+      UUID ingredientId,
       @NotBlank @Size(max=200) String description,
       @NotNull @DecimalMin("0.001") @DecimalMax("99999999999.999") @Digits(integer=11, fraction=3) BigDecimal quantity,
       @NotNull @DecimalMin("0") @DecimalMax("999999999999.99") @Digits(integer=12, fraction=2) BigDecimal unitCost) {}
@@ -89,7 +90,7 @@ public class PosPurchasingService {
         "group by p.id,s.name", tenant, branch, id);
     if (rows.size() != 1) throw new Problem(404, "Purchase order not found.");
     var purchase = new LinkedHashMap<>(rows.get(0));
-    purchase.put("lines", db.queryForList("select id,item_id as \"itemId\",description,quantity::text as quantity," +
+    purchase.put("lines", db.queryForList("select id,item_id as \"itemId\",ingredient_id as \"ingredientId\",description,quantity::text as quantity," +
         "received_quantity::text as \"receivedQuantity\",unit_cost::text as \"unitCost\",line_total::text as \"lineTotal\" " +
         "from pos_purchase_line where tenant_id=? and purchase_id=? order by id", tenant, id));
     return purchase;
@@ -151,6 +152,11 @@ public class PosPurchasingService {
         Integer found = db.queryForObject("select count(*) from pos_item where tenant_id=? and id=?", Integer.class, scope.tenant.id, line.itemId);
         if (found == null || found != 1) throw new Problem(404, "Purchase item not found.");
       }
+      if (line.ingredientId != null) {
+        Integer found = db.queryForObject("select count(*) from pos_ingredient where tenant_id=? and id=? and active", Integer.class,
+            scope.tenant.id, line.ingredientId);
+        if (found == null || found != 1) throw new Problem(404, "Purchase ingredient not found.");
+      }
       BigDecimal lineTotal = line.quantity.multiply(line.unitCost).setScale(2, RoundingMode.HALF_UP);
       subtotal = subtotal.add(lineTotal);
       lines.add(Map.of("input", line, "total", lineTotal));
@@ -165,8 +171,8 @@ public class PosPurchasingService {
         subtotal, input.taxRate, tax, total, Optional.ofNullable(clean(input.notes)).orElse(""), scope.owner.id);
     for (var value : lines) {
       var line = (PurchaseLineInput) value.get("input");
-      db.update("insert into pos_purchase_line(id,tenant_id,purchase_id,item_id,description,quantity,unit_cost,line_total) " +
-              "values (?,?,?,?,?,?,?,?)", UUID.randomUUID(), scope.tenant.id, id, line.itemId,
+      db.update("insert into pos_purchase_line(id,tenant_id,purchase_id,item_id,ingredient_id,description,quantity,unit_cost,line_total) " +
+              "values (?,?,?,?,?,?,?,?,?)", UUID.randomUUID(), scope.tenant.id, id, line.itemId, line.ingredientId,
           line.description.trim(), line.quantity, line.unitCost, value.get("total"));
     }
     db.update("update pos_purchase_counter set next_number=next_number+1 where tenant_id=? and branch_id=?", scope.tenant.id, branch);
@@ -180,6 +186,21 @@ public class PosPurchasingService {
         "where tenant_id=? and branch_id=? and id=? and status='ORDERED'", scope.tenant.id, branch, id) != 1)
       throw new Problem(409, "Purchase order is unavailable or is no longer open.");
     db.update("update pos_purchase_line set received_quantity=quantity where tenant_id=? and purchase_id=?", scope.tenant.id, id);
+    var stockLines = db.queryForList("select ingredient_id,sum(quantity) as quantity," +
+        "round(sum(quantity*unit_cost)/sum(quantity),2) as unit_cost from pos_purchase_line " +
+        "where tenant_id=? and purchase_id=? and ingredient_id is not null group by ingredient_id", scope.tenant.id, id);
+    for (var line : stockLines) {
+      UUID ingredient = (UUID) line.get("ingredient_id");
+      BigDecimal quantity = (BigDecimal) line.get("quantity");
+      BigDecimal unitCost = (BigDecimal) line.get("unit_cost");
+      db.update("insert into pos_stock_balance(tenant_id,branch_id,ingredient_id) values (?,?,?) on conflict do nothing",
+          scope.tenant.id, branch, ingredient);
+      db.update("update pos_stock_balance set quantity=quantity+?,version=version+1,updated_at=now() " +
+          "where tenant_id=? and branch_id=? and ingredient_id=?", quantity, scope.tenant.id, branch, ingredient);
+      db.update("insert into pos_stock_movement(id,tenant_id,branch_id,ingredient_id,movement_type,quantity,unit_cost," +
+              "reference_type,reference_id,note,created_by) values (?,?,?,?,'PURCHASE_RECEIPT',?,?,'PURCHASE',?,'',?)",
+          UUID.randomUUID(), scope.tenant.id, branch, ingredient, quantity, unitCost, id, scope.owner.id);
+    }
     audit.record("POS Purchase Received", scope.tenant.id, id.toString());
     return purchase(scope.tenant.id, branch, id);
   }

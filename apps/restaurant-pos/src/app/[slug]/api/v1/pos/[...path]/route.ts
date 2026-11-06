@@ -49,7 +49,19 @@ async function proxy(
     (req.method === "PUT" && new RegExp(`^suppliers/${uuid}$`).test(route)) ||
     (["GET", "POST"].includes(req.method) && new RegExp(`^branches/${uuid}/purchases$`).test(route)) ||
     (req.method === "POST" && new RegExp(`^branches/${uuid}/purchases/${uuid}/(receive|cancel)$`).test(route));
-  if (!allowed.has(`${req.method} ${route}`) && !salesRoute && !workspaceRoute && !customerRoute && !purchasingRoute) {
+  const inventoryRoute =
+    (["GET", "POST"].includes(req.method) && new RegExp(`^branches/${uuid}/ingredients$`).test(route)) ||
+    (req.method === "PUT" && new RegExp(`^branches/${uuid}/ingredients/${uuid}$`).test(route)) ||
+    (req.method === "POST" && new RegExp(`^branches/${uuid}/ingredients/${uuid}/adjust$`).test(route)) ||
+    (req.method === "GET" && new RegExp(`^branches/${uuid}/stock-movements$`).test(route));
+  const floorPlanRoute =
+    (req.method === "GET" && new RegExp(`^branches/${uuid}/floor-plan$`).test(route)) ||
+    (req.method === "POST" && new RegExp(`^branches/${uuid}/(floors|tables)$`).test(route)) ||
+    (req.method === "PUT" && new RegExp(`^branches/${uuid}/(floors|tables)/${uuid}$`).test(route));
+  const kitchenRoute =
+    (req.method === "GET" && new RegExp(`^branches/${uuid}/kitchen-tickets$`).test(route)) ||
+    (req.method === "PUT" && new RegExp(`^branches/${uuid}/kitchen-tickets/${uuid}$`).test(route));
+  if (!allowed.has(`${req.method} ${route}`) && !salesRoute && !workspaceRoute && !customerRoute && !purchasingRoute && !inventoryRoute && !floorPlanRoute && !kitchenRoute) {
     return Response.json({ message: "Endpoint not found." }, { status: 404 });
   }
   if (!restaurantSlug(slug))

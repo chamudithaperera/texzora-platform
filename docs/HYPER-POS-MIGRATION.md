@@ -38,8 +38,9 @@ PostgreSQL schema.
 | Customers / groups / payments | Customer CRM, credit and statements | Typed customer/group CRUD complete; credit and statements planned |
 | Shifts / cash drawer | Open, X report, close and variances | Planned |
 | Products / categories / units | Menu, variants, modifier groups and measurement units | Menu/categories/sizes/extras foundation complete |
-| Inventory | Ingredients, recipes, movements, counts, waste and transfers | Browser workspace persisted; stock ledger planned |
-| Purchases / suppliers / expenses | PO, receiving, returns, supplier payments and expenses | Browser workspace persisted; typed ledgers planned |
+| Floors / dining tables | Branch floor plans, capacities, availability and table order assignment | Typed versioned floors/tables and live status management complete; reservations/order linkage planned |
+| Inventory | Ingredients, recipes, movements, counts, waste and transfers | Typed ingredients/recipes, branch balances and opening/receipt/correction/waste/sale movements complete; transfers/count sessions planned |
+| Purchases / suppliers / expenses | PO, receiving, returns, supplier payments and expenses | Typed suppliers, multi-line POs and stock-posting full receiving complete; partial receipts/returns/payments/expenses planned |
 | Reports | Sales, stock, customer, supplier and staff reports | Dashboard aggregates complete; report registry planned |
 | Accounting | Journal, chart, periods, mappings and statements | Planned after operational ledgers |
 | Tax management | Components, groups and classifications | Basic tax rate exists; full model planned |
@@ -72,3 +73,32 @@ Flyway V11 replaces the customer compatibility state with typed
 group membership, contact details, loyalty counters, optimistic versions and
 tenant isolation are enforced by the API/database. Customer credit,
 statements and automatic sale attribution remain later ledger work.
+
+Flyway V12 replaces purchase compatibility records with typed suppliers,
+branch purchase counters, purchase orders and purchase lines. The API owns
+line totals, tax calculation and sequential `PO-######` numbering. Open orders
+support atomic full receiving or cancellation; tenant/branch scope and state
+transitions are enforced server-side.
+
+Flyway V13 replaces ingredient compatibility records with typed ingredients,
+branch stock balances, immutable stock movements and the recipe-component
+foundation. Opening balances and audited manual receipts, count corrections
+and waste adjustments update stock atomically without allowing a negative
+balance. Receiving a purchase posts one idempotent `PURCHASE_RECEIPT` movement
+per linked ingredient and updates branch stock in the same transaction. Menu
+recipes persist exact base-unit quantities, and a completed sale consumes the
+aggregate recipe once in the payment transaction; insufficient stock rolls the
+sale back and idempotent payment retries cannot consume twice.
+Partial receiving, transfers, reversals, modifier recipes, supplier payments
+and purchase returns remain subsequent parity slices.
+
+Flyway V14 replaces floor/table compatibility records with branch-scoped,
+versioned floors and dining tables. Names, capacities, active state and live
+availability/occupied/reserved status are persisted under forced tenant RLS;
+stale updates and cross-branch or cross-tenant floor references are rejected.
+
+Flyway V15 replaces browser-only KDS tickets with transactionally generated
+kitchen tickets and immutable ticket lines. Every completed cash sale creates
+one ticket under the same idempotency boundary, and the kitchen board enforces
+versioned `NEW → PREPARING → READY → COMPLETED` transitions. Payment retries
+cannot duplicate a ticket or its lines.

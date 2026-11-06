@@ -78,6 +78,25 @@ test("POS proxy preserves validated Host, isolates cookies and enforces its requ
     const purchasesReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/purchases`, { headers: { host } });
     assert.equal((await GET(purchasesReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "purchases"] }) })).status, 200);
     assert.equal(seen.at(-1)?.path, `/api/v1/pos/pizzapalace/branches/${branch}/purchases`);
+    const ingredientsReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/ingredients`, { headers: { host } });
+    assert.equal((await GET(ingredientsReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "ingredients"] }) })).status, 200);
+    assert.equal(seen.at(-1)?.path, `/api/v1/pos/pizzapalace/branches/${branch}/ingredients`);
+    const ingredient = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const adjustReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/ingredients/${ingredient}/adjust`, {
+      method: "POST", headers: { host, origin: `http://${host}`, "content-type": "application/json" }, body: "{}",
+    });
+    assert.equal((await POST(adjustReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "ingredients", ingredient, "adjust"] }) })).status, 200);
+    assert.equal((await GET(ingredientsReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", "forged", "ingredients"] }) })).status, 404);
+    const floorPlanReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/floor-plan`, { headers: { host } });
+    assert.equal((await GET(floorPlanReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "floor-plan"] }) })).status, 200);
+    assert.equal(seen.at(-1)?.path, `/api/v1/pos/pizzapalace/branches/${branch}/floor-plan`);
+    const floorCreate = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/floors`, {
+      method: "POST", headers: { host, origin: `http://${host}`, "content-type": "application/json" }, body: "{}",
+    });
+    assert.equal((await POST(floorCreate, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "floors"] }) })).status, 200);
+    const kitchenReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/kitchen-tickets`, { headers: { host } });
+    assert.equal((await GET(kitchenReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "kitchen-tickets"] }) })).status, 200);
+    assert.equal(seen.at(-1)?.path, `/api/v1/pos/pizzapalace/branches/${branch}/kitchen-tickets`);
   } finally {
     for (const [key, value] of Object.entries({ API_INTERNAL_URL: previous.api, POS_DOMAIN: previous.domain, POS_PUBLIC_PROTOCOL: previous.protocol })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;

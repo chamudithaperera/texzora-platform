@@ -42,6 +42,7 @@ type Item = {
   cost?: number;
   sku?: string;
   stock?: string;
+  recipe?: { ingredientId: string; name: string; unit: string; quantity: string }[];
 };
 
 type Settings = {
@@ -89,31 +90,42 @@ type OrderRecord = {
 type TicketItem = [string, string, string]; // [qty, name, note]
 type Ticket = {
   id: string;
+  number?: string;
   table: string;
   elapsed: string;
   station: string;
   items: TicketItem[];
   status: "New" | "Preparing" | "Ready";
   color: "warn" | "blue" | "good";
+  version: number;
+  createdAt?: string;
 };
 
 type Ingredient = {
-  id: number | string;
+  id: string;
   name: string;
   category: string;
   qty: number;
   unit: string;
   min: number;
   cost: number;
+  active: boolean;
+  version: number;
+  stockVersion: number;
 };
 
 type TableRecord = {
-  id: string | number;
+  id: string;
+  floorId: string;
   name: string;
   floor: string;
   status: "available" | "occupied" | "reserved";
   guests: number;
+  active: boolean;
+  version: number;
 };
+
+type FloorRecord = { id: string; name: string; sortOrder: number; active: boolean; version: number };
 
 type StaffMember = {
   id?: string | number;
@@ -177,7 +189,7 @@ type Supplier = {
   version: number;
 };
 
-type PurchaseDraftLine = { description: string; quantity: string; unitCost: string };
+type PurchaseDraftLine = { ingredientId?: string; description: string; quantity: string; unitCost: string };
 
 // SVG Icon dictionary
 const I: Record<string, string> = {
@@ -234,6 +246,11 @@ function Ico({ name, size = 16, className = "ic" }: { name: string; size?: numbe
 
 const money = (n: number | string) =>
   "LKR " + Number(n || 0).toLocaleString("en-LK", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const colomboDate = () => {
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Asia/Colombo", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date()).reduce<Record<string, string>>((value, part) => ({ ...value, [part.type]: part.value }), {});
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
 
 function customerView(record: Record<string, unknown>): Customer {
   const name = String(record.name || "Customer");
@@ -272,6 +289,47 @@ function purchaseView(record: Record<string, unknown>): PurchaseOrder {
   };
 }
 
+function ingredientView(record: Record<string, unknown>): Ingredient {
+  return {
+    id: String(record.id),
+    name: String(record.name || "Ingredient"),
+    category: String(record.category || "General"),
+    qty: Number(record.quantity || 0),
+    unit: String(record.unit || "pcs"),
+    min: Number(record.reorderLevel || 0),
+    cost: Number(record.unitCost || 0),
+    active: record.active !== false,
+    version: Number(record.version || 0),
+    stockVersion: Number(record.stockVersion || 0),
+  };
+}
+
+function tableView(record: Record<string, unknown>): TableRecord {
+  const status = String(record.status || "AVAILABLE");
+  return {
+    id: String(record.id), floorId: String(record.floorId), name: String(record.name || "Table"),
+    floor: String(record.floor || "Floor"), guests: Number(record.capacity || 1),
+    status: status === "OCCUPIED" ? "occupied" : status === "RESERVED" ? "reserved" : "available",
+    active: record.active !== false, version: Number(record.version || 0),
+  };
+}
+
+function ticketView(record: Record<string, unknown>): Ticket {
+  const status = String(record.status || "NEW");
+  const created = record.createdAt ? new Date(String(record.createdAt)) : new Date();
+  const minutes = Math.max(0, Math.floor((Date.now() - created.valueOf()) / 60000));
+  const lines = Array.isArray(record.lines) ? record.lines as Record<string, unknown>[] : [];
+  return {
+    id: String(record.id), number: String(record.number || record.id),
+    table: String(record.tableName || record.orderType || "Counter"), station: String(record.station || "Hot kitchen"),
+    elapsed: `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`,
+    items: lines.map((line) => [`${Number(line.quantity || 0)}×`, String(line.name || "Item"), String(line.note || "")]),
+    status: status === "PREPARING" ? "Preparing" : status === "READY" ? "Ready" : "New",
+    color: status === "PREPARING" ? "blue" : status === "READY" ? "good" : "warn",
+    version: Number(record.version || 0), createdAt: record.createdAt ? String(record.createdAt) : undefined,
+  };
+}
+
 const routes = [
   { id: "dashboard", name: "Dashboard", icon: "dashboard", section: "overview" },
   { id: "pos", name: "POS Billing", icon: "pos", section: "operations" },
@@ -290,9 +348,6 @@ const routes = [
 ];
 
 const workspaceNamespaces = new Set([
-  "tables",
-  "tickets",
-  "ingredients",
   "staff",
 ]);
 
@@ -353,16 +408,14 @@ export default function SalesPos() {
   const [orderFilter, setOrderFilter] = useState("All");
   const [orderSearch, setOrderSearch] = useState("");
 
-  const [ingredients, setIngredients] = useState<Ingredient[]>(() => getStoredInit(slug, "ingredients", []));
-  const [tickets, setTickets] = useState<Ticket[]>(() => getStoredInit(slug, "tickets", []));
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [kitchenStation, setKitchenStation] = useState("All Stations");
 
-  const [tablesList, setTablesList] = useState<TableRecord[]>(() => getStoredInit(slug, "tables", []));
+  const [tablesList, setTablesList] = useState<TableRecord[]>([]);
+  const [floors, setFloors] = useState<FloorRecord[]>([]);
   const [activeFloor, setActiveFloor] = useState("Ground Floor");
-  const [selectedTable, setSelectedTable] = useState(() => {
-    const saved = getStoredInit<TableRecord[]>(slug, "tables", []);
-    return saved[0]?.name || "";
-  });
+  const [selectedTable, setSelectedTable] = useState("");
 
   const [purchases, setPurchases] = useState<PurchaseOrder[]>(() => getStoredInit(slug, "purchases", []));
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -397,7 +450,7 @@ export default function SalesPos() {
   const [formSku, setFormSku] = useState("");
   const [formEmoji, setFormEmoji] = useState(DEFAULT_FOOD_ICON);
   const [formStatus, setFormStatus] = useState("Available");
-  const [formIngredients, setFormIngredients] = useState<{ name: string; qty: number; unit: string }[]>([]);
+  const [formIngredients, setFormIngredients] = useState<{ ingredientId: string; qty: number }[]>([]);
   const [formAddOns, setFormAddOns] = useState<AddOnDefinition[]>([]);
 
   // Toast notification
@@ -525,13 +578,16 @@ export default function SalesPos() {
           return prev;
         });
 
-        const [menuData, configData, customerData, groupData, supplierData, purchaseData] = await Promise.all([
+        const [menuData, configData, customerData, groupData, supplierData, purchaseData, ingredientData, floorData, kitchenData] = await Promise.all([
           request("menu").catch(() => null),
           request("settings").catch(() => null),
           request("customers").catch(() => null),
           request("customer-groups").catch(() => null),
           request("suppliers").catch(() => null),
           activeBranchId ? request(`branches/${activeBranchId}/purchases`).catch(() => null) : Promise.resolve(null),
+          activeBranchId ? request(`branches/${activeBranchId}/ingredients`).catch(() => null) : Promise.resolve(null),
+          activeBranchId ? request(`branches/${activeBranchId}/floor-plan`).catch(() => null) : Promise.resolve(null),
+          activeBranchId ? request(`branches/${activeBranchId}/kitchen-tickets`).catch(() => null) : Promise.resolve(null),
         ]);
 
         const workspace = activeBranchId
@@ -549,9 +605,6 @@ export default function SalesPos() {
               // The server remains authoritative if the browser cache is full.
             }
           };
-          restore<TableRecord[]>("tables", setTablesList);
-          restore<Ticket[]>("tickets", setTickets);
-          restore<Ingredient[]>("ingredients", setIngredients);
           restore<StaffMember[]>("staff", setStaff);
         }
 
@@ -566,6 +619,18 @@ export default function SalesPos() {
         }
         if (groupData?.items) setCustomerGroups(groupData.items);
         if (supplierData?.items) setSuppliers(supplierData.items);
+        if (ingredientData?.items) setIngredients(ingredientData.items.map((item: Record<string, unknown>) => ingredientView(item)));
+        if (floorData?.floors) {
+          setFloors(floorData.floors);
+          const firstFloor = floorData.floors.find((item: FloorRecord) => item.active)?.name;
+          if (firstFloor) setActiveFloor(firstFloor);
+        }
+        if (floorData?.tables) {
+          const savedTables = floorData.tables.filter((item: Record<string, unknown>) => item.active !== false).map((item: Record<string, unknown>) => tableView(item));
+          setTablesList(savedTables);
+          setSelectedTable((current) => current || savedTables[0]?.name || "");
+        }
+        if (kitchenData?.items) setTickets(kitchenData.items.map((item: Record<string, unknown>) => ticketView(item)));
         if (purchaseData?.items) {
           const savedPurchases = purchaseData.items.map((item: Record<string, unknown>) => purchaseView(item));
           setPurchases(savedPurchases);
@@ -665,6 +730,10 @@ export default function SalesPos() {
       const updated = purchases.map((item) => item.id === purchase.id ? purchaseView(saved) : item);
       setPurchases(updated);
       persistState("purchases", updated);
+      if (action === "receive") {
+        const ingredientData = await request(`branches/${branch}/ingredients`);
+        if (ingredientData?.items) setIngredients(ingredientData.items.map((item: Record<string, unknown>) => ingredientView(item)));
+      }
       showToast(`${purchase.number || purchase.id} ${action === "receive" ? "received" : "cancelled"}`);
     } catch (error) {
       showToast((error as Error).message);
@@ -732,6 +801,7 @@ export default function SalesPos() {
     // Automatically create a real Kitchen Display ticket
     const newTicket: Ticket = {
       id: `KOT-${1000 + tickets.length + 1}`,
+      number: `KOT-${1000 + tickets.length + 1}`,
       table: orderType === "Dine in" ? (table || "Table 01") : orderType,
       elapsed: "00:01",
       station: "Hot kitchen",
@@ -742,6 +812,7 @@ export default function SalesPos() {
       ]),
       status: "New",
       color: "warn",
+      version: 0,
     };
 
     try {
@@ -751,6 +822,7 @@ export default function SalesPos() {
       const payload = {
         quote: { lines: quoteLines(cart), settingsVersion: settings.version },
         expectedTotal: decimal(cents(String(grandTotal))), tendered: decimal(cents(String(tendered))), orderType: orderTypeCode(orderType),
+        tableName: orderType === "Dine in" ? (table || null) : null,
       };
       const fingerprint = JSON.stringify({ branch, payload });
       if (paymentAttempt.current?.fingerprint !== fingerprint) {
@@ -763,6 +835,8 @@ export default function SalesPos() {
       newOrder.total = Number(receipt.total);
       newOrder.tendered = Number(receipt.tendered);
       newOrder.change = Number(receipt.change);
+      newTicket.id = String(receipt.kitchenTicketId || newTicket.id);
+      newTicket.number = String(receipt.kitchenTicketNumber || newTicket.number);
       paymentAttempt.current = null;
     } catch (error) {
       showToast((error as Error).message);
@@ -771,12 +845,17 @@ export default function SalesPos() {
     }
 
     const updatedOrders = [newOrder, ...orders];
-    const updatedTickets = [newTicket, ...tickets];
+    let updatedTickets = [newTicket, ...tickets];
+    try {
+      const kitchenData = await request(`branches/${branch}/kitchen-tickets`);
+      if (kitchenData?.items) updatedTickets = kitchenData.items.map((item: Record<string, unknown>) => ticketView(item));
+    } catch {
+      // The sale and its server-side ticket are already committed; the optimistic ticket remains visible.
+    }
 
     setOrders(updatedOrders);
     setTickets(updatedTickets);
     persistState("orders", updatedOrders);
-    persistState("tickets", updatedTickets);
 
     setActiveReceipt({ order: newOrder, items: [...cart] });
     setCart([]);
@@ -801,6 +880,7 @@ export default function SalesPos() {
   const completedOrdersCount = orders.filter((o) => o.status === "Paid").length;
   const avgOrderValue = completedOrdersCount > 0 ? Math.round(totalSalesRevenue / completedOrdersCount) : 0;
   const occupiedTablesCount = tablesList.filter((t) => t.status === "occupied").length;
+  const selectedTableRecord = tablesList.find((item) => item.name === selectedTable);
 
   return (
     <div id="pos-root">
@@ -1894,6 +1974,9 @@ export default function SalesPos() {
                                       setFormSku(p.sku || "");
                                       setFormEmoji(p.iconUrl || p.emoji || DEFAULT_FOOD_ICON);
                                       setFormStatus(p.stock || "Available");
+                                      setFormIngredients((p.recipe || []).map((component) => ({
+                                        ingredientId: component.ingredientId, qty: Number(component.quantity),
+                                      })));
                                       navigate("menu-add");
                                     }}
                                   >
@@ -1964,7 +2047,9 @@ export default function SalesPos() {
                         const existing = products.find(item => item.id === editingItemId);
                         const saved: Item = await request(editingItemId ? `menu/items/${editingItemId}` : "menu/items", {
                           categoryId: matchedCategory.id, name: formName.trim(), description: formDesc,
-                          ...prices, addOns, iconUrl: formEmoji, available: formStatus === "Available",
+                          ...prices, addOns, recipe: formIngredients.map((component) => ({
+                            ingredientId: component.ingredientId, quantity: component.qty,
+                          })), iconUrl: formEmoji, available: formStatus === "Available",
                           archived: existing?.archived ?? false, version: existing?.version ?? 0,
                         }, editingItemId ? "PUT" : "POST");
                         const updatedItem: Item = { ...existing, ...saved, sku: formSku, emoji: saved.iconUrl || formEmoji, stock: formStatus };
@@ -2079,9 +2164,10 @@ export default function SalesPos() {
                         onClick={() =>
                           setFormIngredients([
                             ...formIngredients,
-                            { name: ingredients[0]?.name || "New Ingredient", qty: 100, unit: "g" },
+                            { ingredientId: ingredients[0]?.id || "", qty: 1 },
                           ])
                         }
+                        disabled={ingredients.length === 0}
                       >
                         <Ico name="plus" size={13} /> Add Ingredient
                       </button>
@@ -2101,29 +2187,27 @@ export default function SalesPos() {
                             {formIngredients.map((r, i) => (
                               <tr key={i}>
                                 <td>
-                                  <input
-                                    className="input"
-                                    value={r.name}
+                                  <select
+                                    value={r.ingredientId}
                                     style={{ minWidth: "140px" }}
                                     onChange={(e) => {
                                       const next = [...formIngredients];
-                                      next[i].name = e.target.value;
+                                      next[i].ingredientId = e.target.value;
                                       setFormIngredients(next);
                                     }}
-                                    list="ingredient-datalist"
-                                  />
-                                  <datalist id="ingredient-datalist">
-                                    {ingredients.map((a) => (
-                                      <option key={a.id} value={a.name} />
+                                  >
+                                    {ingredients.filter((a) => a.active).map((a) => (
+                                      <option key={a.id} value={a.id}>{a.name}</option>
                                     ))}
-                                  </datalist>
+                                  </select>
                                 </td>
                                 <td>
                                   <input
                                     className="input"
                                     type="number"
                                     value={r.qty}
-                                    min="0"
+                                    min="0.001"
+                                    step="0.001"
                                     style={{ width: "90px" }}
                                     onChange={(e) => {
                                       const next = [...formIngredients];
@@ -2133,19 +2217,7 @@ export default function SalesPos() {
                                   />
                                 </td>
                                 <td>
-                                  <select
-                                    style={{ width: "70px" }}
-                                    value={r.unit}
-                                    onChange={(e) => {
-                                      const next = [...formIngredients];
-                                      next[i].unit = e.target.value;
-                                      setFormIngredients(next);
-                                    }}
-                                  >
-                                    {["g", "kg", "ml", "L", "pcs"].map((u) => (
-                                      <option key={u} value={u}>{u}</option>
-                                    ))}
-                                  </select>
+                                  <span className="pill">{ingredients.find((item) => item.id === r.ingredientId)?.unit || "—"}</span>
                                 </td>
                                 <td>
                                   <button
@@ -2219,9 +2291,12 @@ export default function SalesPos() {
                   <div className="section-heading">Floor & Table Management</div>
                   <div className="page-subtitle">Visual seating, live table status and order assignment</div>
                 </div>
-                <button className="btn btn-primary" onClick={() => setActiveModal("add-table")}>
-                  <Ico name="plus" /> Add Table
-                </button>
+                <div className="row">
+                  <button className="btn" onClick={() => setActiveModal("add-floor")}><Ico name="plus" /> Add Floor</button>
+                  <button className="btn btn-primary" disabled={!floors.some((floor) => floor.active)} onClick={() => setActiveModal("add-table")}>
+                    <Ico name="plus" /> Add Table
+                  </button>
+                </div>
               </div>
 
               <div className="metrics" style={{ marginBottom: "20px" }}>
@@ -2271,13 +2346,13 @@ export default function SalesPos() {
                 <section className="card">
                   <div className="row between" style={{ marginBottom: "18px" }}>
                     <div className="chip-row">
-                      {["Ground Floor", "Upper Floor", "Outdoor"].map((f) => (
+                      {floors.filter((floor) => floor.active).map((floor) => (
                         <button
-                          key={f}
-                          className={`chip ${activeFloor === f ? "active" : ""}`}
-                          onClick={() => setActiveFloor(f)}
+                          key={floor.id}
+                          className={`chip ${activeFloor === floor.name ? "active" : ""}`}
+                          onClick={() => setActiveFloor(floor.name)}
                         >
-                          {f}
+                          {floor.name}
                         </button>
                       ))}
                     </div>
@@ -2349,17 +2424,17 @@ export default function SalesPos() {
                           {selectedTable}
                         </div>
                         <div className="caption" style={{ marginTop: "4px" }}>
-                          Dining area · {activeFloor}
+                          Dining area · {selectedTableRecord?.floor || activeFloor}
                         </div>
                       </div>
                       <div className="line" />
                       <div className="kv">
                         <span>Table Status</span>
-                        <b>{tablesList.find((t) => t.name === selectedTable)?.status || "available"}</b>
+                        <b>{selectedTableRecord?.status || "available"}</b>
                       </div>
                       <div className="kv">
                         <span>Guest Capacity</span>
-                        <b>{tablesList.find((t) => t.name === selectedTable)?.guests || 4} guests</b>
+                        <b>{selectedTableRecord?.guests || 4} guests</b>
                       </div>
                       <button
                         className="btn btn-primary btn-block"
@@ -2375,22 +2450,23 @@ export default function SalesPos() {
                       <button
                         className="btn btn-block"
                         style={{ marginTop: "8px" }}
-                        onClick={() => {
-                          const updated = tablesList.map((it) =>
-                            it.name === selectedTable
-                              ? {
-                                  ...it,
-                                  status: (it.status === "available"
-                                    ? "occupied"
-                                    : it.status === "occupied"
-                                    ? "reserved"
-                                    : "available") as "available" | "occupied" | "reserved",
-                                }
-                              : it
-                          );
-                          setTablesList(updated);
-                          persistState("tables", updated);
-                          showToast(`Toggled table status for ${selectedTable}`);
+                        disabled={busy || !selectedTableRecord}
+                        onClick={async () => {
+                          if (!selectedTableRecord || !branch) return;
+                          const status = selectedTableRecord.status === "available" ? "OCCUPIED" : selectedTableRecord.status === "occupied" ? "RESERVED" : "AVAILABLE";
+                          setBusy(true);
+                          try {
+                            const saved = await request(`branches/${branch}/tables/${selectedTableRecord.id}`, {
+                              floorId: selectedTableRecord.floorId, name: selectedTableRecord.name, capacity: selectedTableRecord.guests,
+                              status, active: selectedTableRecord.active, version: selectedTableRecord.version,
+                            }, "PUT");
+                            setTablesList((current) => current.map((item) => item.id === selectedTableRecord.id ? tableView(saved) : item));
+                            showToast(`Updated table status for ${selectedTable}`);
+                          } catch (error) {
+                            showToast((error as Error).message);
+                          } finally {
+                            setBusy(false);
+                          }
                         }}
                       >
                         Toggle Status
@@ -2497,7 +2573,7 @@ export default function SalesPos() {
                         filtered.map((t) => (
                           <div key={t.id} className="ticket">
                             <div className="ticket-head">
-                              <span className="ticket-id">{t.id}</span>
+                              <span className="ticket-id">{t.number || t.id}</span>
                               <span className={`pill ${t.color}`}>
                                 <Ico name="clock" size={11} /> {t.elapsed}
                               </span>
@@ -2519,24 +2595,21 @@ export default function SalesPos() {
                                 className={`btn btn-block btn-sm ${
                                   t.status === "Ready" ? "btn-success" : "btn-primary"
                                 }`}
-                                onClick={() => {
-                                  setTickets((prev) => {
-                                    const next = prev
-                                      .map((item) => {
-                                        if (item.id === t.id) {
-                                          if (item.status === "New")
-                                            return { ...item, status: "Preparing" as const, color: "blue" as const };
-                                          if (item.status === "Preparing")
-                                            return { ...item, status: "Ready" as const, color: "good" as const };
-                                          return null;
-                                        }
-                                        return item;
-                                      })
-                                      .filter(Boolean) as Ticket[];
-                                    persistState("tickets", next);
-                                    return next;
-                                  });
-                                  showToast(`Ticket ${t.id} updated`);
+                                disabled={busy || !branch}
+                                onClick={async () => {
+                                  const status = t.status === "New" ? "PREPARING" : t.status === "Preparing" ? "READY" : "COMPLETED";
+                                  setBusy(true);
+                                  try {
+                                    const saved = await request(`branches/${branch}/kitchen-tickets/${t.id}`, { status, version: t.version }, "PUT");
+                                    setTickets((current) => status === "COMPLETED"
+                                      ? current.filter((item) => item.id !== t.id)
+                                      : current.map((item) => item.id === t.id ? ticketView(saved) : item));
+                                    showToast(`Ticket ${t.number || t.id} updated`);
+                                  } catch (error) {
+                                    showToast((error as Error).message);
+                                  } finally {
+                                    setBusy(false);
+                                  }
                                 }}
                               >
                                 {t.status === "New"
@@ -2814,7 +2887,7 @@ export default function SalesPos() {
                       <tbody>
                         {purchases.map((p) => (
                           <tr key={p.id}>
-                            <td className="order-id">{p.id}</td>
+                            <td className="order-id">{p.number || p.id}</td>
                             <td>{p.supplier}</td>
                             <td>{p.items} items</td>
                             <td className="bold">{money(p.amount)}</td>
@@ -3595,7 +3668,8 @@ export default function SalesPos() {
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => {
+                disabled={busy || !branch}
+                onClick={async () => {
                   setActiveModal(null);
                   showToast(`Applied ${discountPercent}% discount`);
                 }}
@@ -3950,10 +4024,41 @@ export default function SalesPos() {
             <div className="info-strip">
               <Ico name="info" /> Ingredients are deducted from inventory as orders are completed.
             </div>
+            {modalItem.recipe?.length ? (
+              <div className="table-wrap section-gap"><table><thead><tr><th>Ingredient</th><th>Per serving</th></tr></thead>
+                <tbody>{modalItem.recipe.map((component) => <tr key={component.ingredientId}><td className="bold">{component.name}</td><td>{Number(component.quantity)} {component.unit}</td></tr>)}</tbody>
+              </table></div>
+            ) : <div className="empty-box section-gap">No ingredients are configured for this menu item.</div>}
             <div className="modal-footer">
               <button className="btn btn-primary" onClick={() => setActiveModal(null)}>
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeModal === "add-floor" && (
+        <div className="modal-shade" onClick={(event) => event.target === event.currentTarget && setActiveModal(null)}>
+          <div className="modal">
+            <div className="modal-head"><div><h2>Add Dining Floor</h2><div className="card-sub">Create a seating area for this branch</div></div>
+              <button className="icon-btn" onClick={() => setActiveModal(null)}><Ico name="close" /></button></div>
+            <div className="form-grid">
+              <div className="field wide"><label>Floor name *</label><input className="input" id="floor-name-in" placeholder="Ground Floor" /></div>
+              <div className="field"><label>Display order</label><input className="input" id="floor-order-in" type="number" min="0" defaultValue={floors.length} /></div>
+            </div>
+            <div className="modal-footer"><button className="btn" onClick={() => setActiveModal(null)}>Cancel</button>
+              <button className="btn btn-primary" disabled={busy || !branch} onClick={async () => {
+                const name = (document.getElementById("floor-name-in") as HTMLInputElement)?.value.trim();
+                const sortOrder = Number((document.getElementById("floor-order-in") as HTMLInputElement)?.value) || 0;
+                if (!name) return showToast("Enter a floor name");
+                setBusy(true);
+                try {
+                  const saved = await request(`branches/${branch}/floors`, { name, sortOrder, active: true, version: 0 });
+                  setFloors((current) => [...current, saved as FloorRecord].sort((a, b) => a.sortOrder - b.sortOrder));
+                  setActiveFloor(name);setActiveModal(null);showToast(`${name} added`);
+                } catch (error) { showToast((error as Error).message); } finally { setBusy(false); }
+              }}><Ico name="plus" /> {busy ? "Saving…" : "Create Floor"}</button>
             </div>
           </div>
         </div>
@@ -3984,10 +4089,8 @@ export default function SalesPos() {
               </div>
               <div className="field">
                 <label>Floor *</label>
-                <select id="table-floor-in" defaultValue={activeFloor}>
-                  <option value="Ground Floor">Ground Floor</option>
-                  <option value="Upper Floor">Upper Floor</option>
-                  <option value="Outdoor">Outdoor</option>
+                <select id="table-floor-in" defaultValue={floors.find((floor) => floor.name === activeFloor)?.id || floors[0]?.id}>
+                  {floors.filter((floor) => floor.active).map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
                 </select>
               </div>
               <div className="field">
@@ -4001,25 +4104,30 @@ export default function SalesPos() {
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => {
+                disabled={busy || !branch || floors.length === 0}
+                onClick={async () => {
                   const name = (document.getElementById("table-name-in") as HTMLInputElement)?.value.trim();
-                  const flr = (document.getElementById("table-floor-in") as HTMLSelectElement)?.value;
+                  const floorId = (document.getElementById("table-floor-in") as HTMLSelectElement)?.value;
                   const guests = Number((document.getElementById("table-seats-in") as HTMLInputElement)?.value) || 4;
                   if (!name) return showToast("Enter table name");
-                  const newTable: TableRecord = {
-                    id: `tbl-${Date.now()}`,
-                    name,
-                    floor: flr,
-                    status: "available",
-                    guests,
-                  };
-                  const updated = [...tablesList, newTable];
-                  setTablesList(updated);
-                  persistState("tables", updated);
-                  if (!selectedTable) setSelectedTable(name);
-                  if (!table) setTable(name);
-                  setActiveModal(null);
-                  showToast(`${name} added to ${flr}`);
+                  if (guests < 1 || guests > 100) return showToast("Capacity must be between 1 and 100");
+                  setBusy(true);
+                  try {
+                    const saved = await request(`branches/${branch}/tables`, {
+                      floorId, name, capacity: guests, status: "AVAILABLE", active: true, version: 0,
+                    });
+                    const created = tableView(saved);
+                    setTablesList((current) => [...current, created]);
+                    if (!selectedTable) setSelectedTable(name);
+                    if (!table) setTable(name);
+                    setActiveFloor(created.floor);
+                    setActiveModal(null);
+                    showToast(`${name} added to ${created.floor}`);
+                  } catch (error) {
+                    showToast((error as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
                 Create Table
@@ -4080,7 +4188,8 @@ export default function SalesPos() {
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => {
+                disabled={busy || !branch}
+                onClick={async () => {
                   const name = (document.getElementById("ing-name-in") as HTMLInputElement)?.value.trim();
                   const cat = (document.getElementById("ing-cat-in") as HTMLInputElement)?.value.trim() || "General";
                   const qty = Number((document.getElementById("ing-qty-in") as HTMLInputElement)?.value) || 0;
@@ -4088,20 +4197,21 @@ export default function SalesPos() {
                   const min = Number((document.getElementById("ing-min-in") as HTMLInputElement)?.value) || 0;
                   const cost = Number((document.getElementById("ing-cost-in") as HTMLInputElement)?.value) || 0;
                   if (!name) return showToast("Enter ingredient name");
-                  const newIng: Ingredient = {
-                    id: `ing-${Date.now()}`,
-                    name,
-                    category: cat,
-                    qty,
-                    unit,
-                    min,
-                    cost,
-                  };
-                  const updated = [...ingredients, newIng];
-                  setIngredients(updated);
-                  persistState("ingredients", updated);
-                  setActiveModal(null);
-                  showToast(`${name} added to inventory`);
+                  if (qty < 0 || min < 0 || cost < 0) return showToast("Stock, minimum and cost cannot be negative");
+                  setBusy(true);
+                  try {
+                    const saved = await request(`branches/${branch}/ingredients`, {
+                      name, category: cat, unit, reorderLevel: min, unitCost: cost,
+                      initialQuantity: qty, active: true, version: 0,
+                    });
+                    setIngredients((current) => [...current, ingredientView(saved)]);
+                    setActiveModal(null);
+                    showToast(`${name} added to inventory`);
+                  } catch (error) {
+                    showToast((error as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
                 Add to Inventory
@@ -4157,16 +4267,25 @@ export default function SalesPos() {
               {ingredients.length > 0 && (
                 <button
                   className="btn btn-primary"
-                  onClick={() => {
+                  disabled={busy || !branch}
+                  onClick={async () => {
                     const sel = (document.getElementById("adj-item") as HTMLSelectElement)?.value;
-                    const qty = Number((document.getElementById("adj-qty") as HTMLInputElement)?.value) || 0;
-                    const updated = ingredients.map((it) =>
-                      String(it.id) === String(sel) ? { ...it, qty: +(it.qty + qty).toFixed(2) } : it
-                    );
-                    setIngredients(updated);
-                    persistState("ingredients", updated);
-                    setActiveModal(null);
-                    showToast("Stock adjustment recorded in inventory");
+                    let qty = Number((document.getElementById("adj-qty") as HTMLInputElement)?.value) || 0;
+                    const label = (document.getElementById("adj-reason") as HTMLSelectElement)?.value;
+                    const reason = label === "Waste adjustment" ? "WASTE" : label === "Count correction" ? "COUNT_CORRECTION" : "MANUAL_RECEIPT";
+                    if (reason === "WASTE" && qty > 0) qty = -qty;
+                    if (!qty) return showToast("Enter a non-zero stock adjustment");
+                    setBusy(true);
+                    try {
+                      const saved = await request(`branches/${branch}/ingredients/${sel}/adjust`, { quantity: qty, reason, note: label });
+                      setIngredients((current) => current.map((item) => item.id === sel ? ingredientView(saved) : item));
+                      setActiveModal(null);
+                      showToast("Stock adjustment recorded in inventory");
+                    } catch (error) {
+                      showToast((error as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
                   }}
                 >
                   Save Adjustment
@@ -4177,10 +4296,65 @@ export default function SalesPos() {
         </div>
       )}
 
+      {/* Supplier Directory Modal */}
+      {activeModal === "suppliers" && (
+        <div className="modal-shade" onClick={(event) => event.target === event.currentTarget && setActiveModal(null)}>
+          <div className="modal large">
+            <div className="modal-head">
+              <div><h2>Suppliers</h2><div className="card-sub">Vendor directory used by purchase orders</div></div>
+              <button className="icon-btn" onClick={() => setActiveModal(null)}><Ico name="close" /></button>
+            </div>
+            <div className="form-grid">
+              <div className="field"><label>Supplier name *</label><input className="input" id="supplier-name" placeholder="Fresh Foods Ltd" /></div>
+              <div className="field"><label>Contact person</label><input className="input" id="supplier-contact" placeholder="Contact name" /></div>
+              <div className="field"><label>Email</label><input className="input" id="supplier-email" type="email" placeholder="orders@example.com" /></div>
+              <div className="field"><label>Phone</label><input className="input" id="supplier-phone" placeholder="Telephone" /></div>
+              <div className="field wide"><label>Address</label><input className="input" id="supplier-address" placeholder="Supplier address" /></div>
+            </div>
+            <button
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={async () => {
+                const name = (document.getElementById("supplier-name") as HTMLInputElement)?.value.trim();
+                if (!name) return showToast("Supplier name is required");
+                const value = (id: string) => (document.getElementById(id) as HTMLInputElement)?.value.trim() || null;
+                setBusy(true);
+                try {
+                  const saved = await request("suppliers", {
+                    name, contactPerson: value("supplier-contact"), email: value("supplier-email"),
+                    phone: value("supplier-phone"), address: value("supplier-address") || "",
+                    taxNumber: null, notes: "", active: true, version: 0,
+                  });
+                  setSuppliers((current) => [saved as Supplier, ...current]);
+                  for (const id of ["supplier-name", "supplier-contact", "supplier-email", "supplier-phone", "supplier-address"])
+                    (document.getElementById(id) as HTMLInputElement).value = "";
+                  showToast(`Supplier ${name} created`);
+                } catch (error) {
+                  showToast((error as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            ><Ico name="plus" /> {busy ? "Saving…" : "Add Supplier"}</button>
+            <div className="table-wrap section-gap">
+              {suppliers.length ? (
+                <table><thead><tr><th>Supplier</th><th>Contact</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead>
+                  <tbody>{suppliers.map((supplier) => (
+                    <tr key={supplier.id}><td className="bold">{supplier.name}</td><td>{supplier.contactPerson || "—"}</td>
+                      <td>{supplier.email || "—"}</td><td>{supplier.phone || "—"}</td>
+                      <td><span className={`pill ${supplier.active ? "good" : "bad"}`}>{supplier.active ? "Active" : "Inactive"}</span></td></tr>
+                  ))}</tbody></table>
+              ) : <div className="empty-box">No suppliers yet. Create one before raising a purchase order.</div>}
+            </div>
+            <div className="modal-footer"><button className="btn" onClick={() => setActiveModal(null)}>Close</button></div>
+          </div>
+        </div>
+      )}
+
       {/* 11. Create Purchase Order Modal */}
       {activeModal === "create-po" && (
         <div className="modal-shade" onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}>
-          <div className="modal">
+          <div className="modal large">
             <div className="modal-head">
               <div>
                 <h2>Create Purchase Order</h2>
@@ -4192,45 +4366,89 @@ export default function SalesPos() {
             </div>
             <div className="form-grid">
               <div className="field wide">
-                <label>Supplier / Vendor Name *</label>
-                <input className="input" id="po-vendor" placeholder="e.g. Fresh Foods Ltd" />
+                <label>Supplier *</label>
+                <select id="po-supplier" defaultValue="">
+                  <option value="" disabled>Select supplier</option>
+                  {suppliers.filter((supplier) => supplier.active).map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+                </select>
               </div>
               <div className="field">
-                <label>Total Estimated Cost (LKR)</label>
-                <input className="input" type="number" id="po-total" defaultValue="15000" />
+                <label>Order date</label>
+                <input className="input" type="date" id="po-order-date" defaultValue={colomboDate()} />
               </div>
               <div className="field">
-                <label>Items count</label>
-                <input className="input" type="number" id="po-count" defaultValue="4" />
+                <label>Expected date</label>
+                <input className="input" type="date" id="po-expected-date" />
+              </div>
+              <div className="field">
+                <label>Tax rate (%)</label>
+                <input className="input" type="number" min="0" max="100" step="0.01" id="po-tax-rate" defaultValue="0" />
+              </div>
+              <div className="field wide">
+                <label>Notes</label>
+                <input className="input" id="po-notes" placeholder="Delivery or receiving instructions" />
               </div>
             </div>
+            <div className="row between section-gap"><div className="card-title">Purchase lines</div>
+              <button className="btn btn-sm" type="button" onClick={() => setPurchaseDraftLines((lines) => [...lines, { description: "", quantity: "1", unitCost: "0" }])}><Ico name="plus" /> Add Line</button>
+            </div>
+            <div className="po-lines">
+              {purchaseDraftLines.map((line, index) => (
+                <div className="po-line" key={index}>
+                  <div className="field"><label>Stock item</label><select value={line.ingredientId || ""} onChange={(event) => {
+                    const selected = ingredients.find((item) => item.id === event.target.value);
+                    setPurchaseDraftLines((lines) => lines.map((item, itemIndex) => itemIndex === index ? {
+                      ...item, ingredientId: event.target.value || undefined,
+                      description: selected ? selected.name : item.description,
+                      unitCost: selected ? String(selected.cost) : item.unitCost,
+                    } : item));
+                  }}><option value="">Untracked</option>{ingredients.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                  <div className="field"><label>Description</label><input className="input" value={line.description} onChange={(event) => setPurchaseDraftLines((lines) => lines.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Ingredient or product" /></div>
+                  <div className="field"><label>Quantity</label><input className="input" type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => setPurchaseDraftLines((lines) => lines.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: event.target.value } : item))} /></div>
+                  <div className="field"><label>Unit cost</label><input className="input" type="number" min="0" step="0.01" value={line.unitCost} onChange={(event) => setPurchaseDraftLines((lines) => lines.map((item, itemIndex) => itemIndex === index ? { ...item, unitCost: event.target.value } : item))} /></div>
+                  <strong>{money(Number(line.quantity || 0) * Number(line.unitCost || 0))}</strong>
+                  <button className="icon-btn" type="button" disabled={purchaseDraftLines.length === 1} onClick={() => setPurchaseDraftLines((lines) => lines.filter((_, itemIndex) => itemIndex !== index))}><Ico name="trash" /></button>
+                </div>
+              ))}
+            </div>
+            <div className="po-total-row"><span>Estimated subtotal</span><strong>{money(purchaseDraftLines.reduce((total, line) => total + Number(line.quantity || 0) * Number(line.unitCost || 0), 0))}</strong></div>
             <div className="modal-footer">
               <button className="btn" onClick={() => setActiveModal(null)}>
                 Cancel
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => {
-                  const vendor = (document.getElementById("po-vendor") as HTMLInputElement)?.value.trim();
-                  const total = Number((document.getElementById("po-total") as HTMLInputElement)?.value) || 0;
-                  const items = Number((document.getElementById("po-count") as HTMLInputElement)?.value) || 0;
-                  if (!vendor) return showToast("Enter vendor name");
-                  const newPo: PurchaseOrder = {
-                    id: `PO-${String(1001 + purchases.length).padStart(4, "0")}`,
-                    supplier: vendor,
-                    items,
-                    amount: total,
-                    date: "Today",
-                    status: "Pending",
-                  };
-                  const updated = [newPo, ...purchases];
-                  setPurchases(updated);
-                  persistState("purchases", updated);
-                  setActiveModal(null);
-                  showToast(`Created purchase order ${newPo.id}`);
+                disabled={busy || !branch}
+                onClick={async () => {
+                  const supplierId = (document.getElementById("po-supplier") as HTMLSelectElement)?.value;
+                  const orderDate = (document.getElementById("po-order-date") as HTMLInputElement)?.value;
+                  const expectedDate = (document.getElementById("po-expected-date") as HTMLInputElement)?.value || null;
+                  const taxRate = (document.getElementById("po-tax-rate") as HTMLInputElement)?.value || "0";
+                  const notes = (document.getElementById("po-notes") as HTMLInputElement)?.value.trim() || "";
+                  if (!supplierId) return showToast("Select a supplier");
+                  if (!orderDate) return showToast("Order date is required");
+                  if (purchaseDraftLines.some((line) => !line.description.trim() || Number(line.quantity) <= 0 || Number(line.unitCost) < 0))
+                    return showToast("Complete every purchase line with a valid quantity and cost");
+                  setBusy(true);
+                  try {
+                    const saved = await request(`branches/${branch}/purchases`, {
+                      supplierId, orderDate, expectedDate, taxRate, notes,
+                      lines: purchaseDraftLines.map((line) => ({ ingredientId: line.ingredientId || null, description: line.description.trim(), quantity: line.quantity, unitCost: line.unitCost })),
+                    });
+                    const newPurchase = purchaseView(saved);
+                    const updated = [newPurchase, ...purchases];
+                    setPurchases(updated);
+                    persistState("purchases", updated);
+                    setActiveModal(null);
+                    showToast(`Created purchase order ${newPurchase.number}`);
+                  } catch (error) {
+                    showToast((error as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
-                Create Purchase Order
+                {busy ? "Creating…" : "Create Purchase Order"}
               </button>
             </div>
           </div>
