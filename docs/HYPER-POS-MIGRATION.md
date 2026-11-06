@@ -35,7 +35,7 @@ PostgreSQL schema.
 | Terminals / hardware | Terminal binding, customer display and print bridge | Planned |
 | Sales history / returns | Search, receipt, void/refund and return reasons | Sale history foundation; returns planned |
 | Kiosk orders | Restaurant kiosk and QR order queue | Planned |
-| Customers / groups / payments | Customer CRM, credit and statements | Browser workspace persisted; typed ledger planned |
+| Customers / groups / payments | Customer CRM, credit and statements | Typed customer/group CRUD complete; credit and statements planned |
 | Shifts / cash drawer | Open, X report, close and variances | Planned |
 | Products / categories / units | Menu, variants, modifier groups and measurement units | Menu/categories/sizes/extras foundation complete |
 | Inventory | Ingredients, recipes, movements, counts, waste and transfers | Browser workspace persisted; stock ledger planned |
@@ -66,3 +66,9 @@ branch-scoped compatibility store for tables, kitchen tickets, ingredients,
 purchases, customers and staff. It removes the single-browser limitation while
 dedicated restaurant ledgers are built. Completed sales and payments continue
 to use the immutable V5 tables and never enter this compatibility store.
+
+Flyway V11 replaces the customer compatibility state with typed
+`pos_customer_group` and `pos_customer` tables. Customer email uniqueness,
+group membership, contact details, loyalty counters, optimistic versions and
+tenant isolation are enforced by the API/database. Customer credit,
+statements and automatic sale attribution remain later ledger work.

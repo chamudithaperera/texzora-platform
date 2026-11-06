@@ -83,7 +83,7 @@ Completed foundations now include direct POS navigation, owner menu management, 
 4. **Milestone 4:** held/unpaid orders, explicit preparation/payment transitions, tables/floors, kitchen incremental tickets, tenant-authenticated SSE/WebSockets, transactional outbox.
 5. **Milestone 5:** partial/split tender and allocation/refund ledgers, permissioned voids/discounts, cash shifts/reconciliation, durable receipt jobs/attempts/acknowledgment/reprints. Hardware printing requires an authenticated local bridge/agent and real-device acceptance testing; no printer transport exists yet.
 6. **Milestone 6:** append-only stock ledger, recipe/modifier consumption once per configured stage, concurrency control, receiving/purchasing/waste/transfers/reversals.
-7. **Milestone 7:** real dashboard/report aggregates and reconciliation, customers/privacy, multi-branch operation, authorized exports, actual admin usage counters. Login audit exists; aggregated POS usage does not.
+7. **Milestone 7:** real dashboard/report aggregates and reconciliation, customer credit/statements/privacy, multi-branch operation, authorized exports, actual admin usage counters. Typed customer groups and customer profiles now exist; sale attribution, credit allocations and statements remain. Login audit exists; aggregated POS usage does not.
 8. **Milestone 8:** independently entitled signed QR tables/orders, flood controls, loyalty, delivery adapters. No third-party payment/delivery provider is connected.
 9. **Milestone 9:** mandatory two-tenant 30-step E2E acceptance scenario; full security matrix; pool reuse/RLS tests; mobile/touch/keyboard and reconnect QA; performance tests; backup/restore/rollback; deployment and hardware validation.
 

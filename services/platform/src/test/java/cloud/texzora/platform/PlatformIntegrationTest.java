@@ -882,6 +882,32 @@ class PlatformIntegrationTest {
     mvc.perform(posCall(other,"GET",root,null)).andExpect(status().isNotFound());
     assertEquals(0,posJson(other,"GET","branches/"+other.branch+"/workspace",null).get("states").size());
   }
+  @Test void posCustomersAndGroupsAreTenantScopedAndVersioned() throws Exception {
+    var f=posFixture("pizzapalace");var other=posFixture("cafegreen");
+    assertEquals(0,posJson(f,"GET","customers",null).get("items").size());
+    var group=posJson(f,"POST","customer-groups",Map.of(
+        "name","VIP","description","Frequent guests","discountRate","7.50","active",true,"version",0));
+    String groupId=group.get("id").asText();
+    var input=new HashMap<String,Object>();
+    input.put("name","Ada Guest");input.put("email","ADA@EXAMPLE.TEST");input.put("phone","0771234567");
+    input.put("address","Colombo");input.put("notes","Window table");input.put("groupId",groupId);
+    input.put("active",true);input.put("version",0);
+    var customer=posJson(f,"POST","customers",input);String customerId=customer.get("id").asText();
+    assertEquals("ada@example.test",customer.get("email").asText());
+    assertEquals("VIP",customer.get("groupName").asText());
+    assertEquals("0.00",customer.get("spent").asText());assertEquals(0,customer.get("visits").asInt());
+    input.put("name","Ada Updated");
+    var updated=posJson(f,"PUT","customers/"+customerId,input);
+    assertEquals(1,updated.get("version").asLong());assertEquals("Ada Updated",updated.get("name").asText());
+    mvc.perform(posCall(f,"PUT","customers/"+customerId,input)).andExpect(status().isConflict());
+    input.put("version",1);input.put("name","Duplicate Email");
+    mvc.perform(posCall(f,"POST","customers",input)).andExpect(status().isConflict());
+    assertEquals(1,posJson(f,"GET","customers",null).get("items").size());
+    assertEquals(0,posJson(other,"GET","customers",null).get("items").size());
+    mvc.perform(posCall(other,"PUT","customers/"+customerId,input)).andExpect(status().isNotFound());
+    mvc.perform(posCall(other,"PUT","customer-groups/"+groupId,Map.of(
+        "name","Forged","description","","discountRate","0","active",true,"version",0))).andExpect(status().isConflict());
+  }
   Map<String,Object> menuItem(UUID category,String price,long version) {
     return Map.of("categoryId",category,"name","Coffee","description","Fresh coffee","price",price,"available",true,"archived",false,"version",version);
   }

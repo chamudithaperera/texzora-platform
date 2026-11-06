@@ -43,7 +43,13 @@ async function proxy(
     (req.method === "GET" && ["customers", "customer-groups"].includes(route)) ||
     (req.method === "POST" && ["customers", "customer-groups"].includes(route)) ||
     (req.method === "PUT" && new RegExp(`^(customers|customer-groups)/${uuid}$`).test(route));
-  if (!allowed.has(`${req.method} ${route}`) && !salesRoute && !workspaceRoute && !customerRoute) {
+  const purchasingRoute =
+    (req.method === "GET" && route === "suppliers") ||
+    (req.method === "POST" && route === "suppliers") ||
+    (req.method === "PUT" && new RegExp(`^suppliers/${uuid}$`).test(route)) ||
+    (["GET", "POST"].includes(req.method) && new RegExp(`^branches/${uuid}/purchases$`).test(route)) ||
+    (req.method === "POST" && new RegExp(`^branches/${uuid}/purchases/${uuid}/(receive|cancel)$`).test(route));
+  if (!allowed.has(`${req.method} ${route}`) && !salesRoute && !workspaceRoute && !customerRoute && !purchasingRoute) {
     return Response.json({ message: "Endpoint not found." }, { status: 404 });
   }
   if (!restaurantSlug(slug))

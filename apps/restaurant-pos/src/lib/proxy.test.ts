@@ -73,6 +73,11 @@ test("POS proxy preserves validated Host, isolates cookies and enforces its requ
     });
     assert.equal((await POST(customerCreate, { params: Promise.resolve({ slug: "pizzapalace", path: ["customers"] }) })).status, 200);
     assert.equal(seen.at(-1)?.path, "/api/v1/pos/pizzapalace/customers");
+    const suppliersReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/suppliers`, { headers: { host } });
+    assert.equal((await GET(suppliersReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["suppliers"] }) })).status, 200);
+    const purchasesReq = new NextRequest(`http://${host}/pizzapalace/api/v1/pos/branches/${branch}/purchases`, { headers: { host } });
+    assert.equal((await GET(purchasesReq, { params: Promise.resolve({ slug: "pizzapalace", path: ["branches", branch, "purchases"] }) })).status, 200);
+    assert.equal(seen.at(-1)?.path, `/api/v1/pos/pizzapalace/branches/${branch}/purchases`);
   } finally {
     for (const [key, value] of Object.entries({ API_INTERNAL_URL: previous.api, POS_DOMAIN: previous.domain, POS_PUBLIC_PROTOCOL: previous.protocol })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;

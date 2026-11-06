@@ -154,12 +154,30 @@ type CustomerGroup = {
 
 type PurchaseOrder = {
   id: string;
+  number?: string;
+  supplierId?: string;
   supplier: string;
   items: number;
   amount: number;
   date: string;
-  status: "Received" | "Pending";
+  status: "Received" | "Pending" | "Cancelled";
+  version?: number;
 };
+
+type Supplier = {
+  id: string;
+  name: string;
+  contactPerson?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  taxNumber?: string;
+  notes?: string;
+  active: boolean;
+  version: number;
+};
+
+type PurchaseDraftLine = { description: string; quantity: string; unitCost: string };
 
 // SVG Icon dictionary
 const I: Record<string, string> = {
@@ -239,6 +257,21 @@ function customerView(record: Record<string, unknown>): Customer {
   };
 }
 
+function purchaseView(record: Record<string, unknown>): PurchaseOrder {
+  const status = String(record.status || "ORDERED");
+  return {
+    id: String(record.id),
+    number: String(record.number || record.id),
+    supplierId: record.supplierId ? String(record.supplierId) : undefined,
+    supplier: String(record.supplier || "Supplier"),
+    items: Number(record.itemCount || 0),
+    amount: Number(record.total || 0),
+    date: record.orderDate ? new Date(`${String(record.orderDate)}T00:00:00`).toLocaleDateString("en-LK") : "—",
+    status: status === "RECEIVED" ? "Received" : status === "CANCELLED" ? "Cancelled" : "Pending",
+    version: Number(record.version || 0),
+  };
+}
+
 const routes = [
   { id: "dashboard", name: "Dashboard", icon: "dashboard", section: "overview" },
   { id: "pos", name: "POS Billing", icon: "pos", section: "operations" },
@@ -260,7 +293,6 @@ const workspaceNamespaces = new Set([
   "tables",
   "tickets",
   "ingredients",
-  "purchases",
   "staff",
 ]);
 
@@ -333,6 +365,10 @@ export default function SalesPos() {
   });
 
   const [purchases, setPurchases] = useState<PurchaseOrder[]>(() => getStoredInit(slug, "purchases", []));
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [purchaseDraftLines, setPurchaseDraftLines] = useState<PurchaseDraftLine[]>([
+    { description: "", quantity: "1", unitCost: "0" },
+  ]);
   const [customers, setCustomers] = useState<Customer[]>(() => getStoredInit(slug, "customers", []));
   const [customerGroups, setCustomerGroups] = useState<CustomerGroup[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>(() => getStoredInit(slug, "staff", []));
@@ -489,11 +525,13 @@ export default function SalesPos() {
           return prev;
         });
 
-        const [menuData, configData, customerData, groupData] = await Promise.all([
+        const [menuData, configData, customerData, groupData, supplierData, purchaseData] = await Promise.all([
           request("menu").catch(() => null),
           request("settings").catch(() => null),
           request("customers").catch(() => null),
           request("customer-groups").catch(() => null),
+          request("suppliers").catch(() => null),
+          activeBranchId ? request(`branches/${activeBranchId}/purchases`).catch(() => null) : Promise.resolve(null),
         ]);
 
         const workspace = activeBranchId
@@ -514,7 +552,6 @@ export default function SalesPos() {
           restore<TableRecord[]>("tables", setTablesList);
           restore<Ticket[]>("tickets", setTickets);
           restore<Ingredient[]>("ingredients", setIngredients);
-          restore<PurchaseOrder[]>("purchases", setPurchases);
           restore<StaffMember[]>("staff", setStaff);
         }
 
@@ -528,6 +565,16 @@ export default function SalesPos() {
           }
         }
         if (groupData?.items) setCustomerGroups(groupData.items);
+        if (supplierData?.items) setSuppliers(supplierData.items);
+        if (purchaseData?.items) {
+          const savedPurchases = purchaseData.items.map((item: Record<string, unknown>) => purchaseView(item));
+          setPurchases(savedPurchases);
+          try {
+            localStorage.setItem(`texzora-pos:${slug}:purchases`, JSON.stringify(savedPurchases));
+          } catch {
+            // Server data remains authoritative.
+          }
+        }
 
         if (menuData?.categories) {
           setCategories(menuData.categories);
@@ -608,6 +655,22 @@ export default function SalesPos() {
     setCart([]);
     setDiscountPercent(0);
     showToast("Order cart cleared");
+  };
+
+  const transitionPurchase = async (purchase: PurchaseOrder, action: "receive" | "cancel") => {
+    if (!branch || busy) return;
+    setBusy(true);
+    try {
+      const saved = await request(`branches/${branch}/purchases/${purchase.id}/${action}`, {});
+      const updated = purchases.map((item) => item.id === purchase.id ? purchaseView(saved) : item);
+      setPurchases(updated);
+      persistState("purchases", updated);
+      showToast(`${purchase.number || purchase.id} ${action === "receive" ? "received" : "cancelled"}`);
+    } catch (error) {
+      showToast((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Checkout flow
@@ -2663,9 +2726,20 @@ export default function SalesPos() {
                   <div className="section-heading">Purchasing & Suppliers</div>
                   <div className="page-subtitle">Purchase orders, receiving and cost history</div>
                 </div>
-                <button className="btn btn-primary" onClick={() => setActiveModal("create-po")}>
-                  <Ico name="plus" /> Create Purchase Order
-                </button>
+                <div className="row">
+                  <button className="btn" onClick={() => setActiveModal("suppliers")}>
+                    <Ico name="customers" /> Suppliers
+                  </button>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setPurchaseDraftLines([{ description: "", quantity: "1", unitCost: "0" }]);
+                      setActiveModal("create-po");
+                    }}
+                  >
+                    <Ico name="plus" /> Create Purchase Order
+                  </button>
+                </div>
               </div>
 
               <div className="metrics" style={{ marginBottom: "20px" }}>
@@ -2746,17 +2820,17 @@ export default function SalesPos() {
                             <td className="bold">{money(p.amount)}</td>
                             <td>{p.date}</td>
                             <td>
-                              <span className={`pill ${p.status === "Received" ? "good" : "warn"}`}>
+                              <span className={`pill ${p.status === "Received" ? "good" : p.status === "Cancelled" ? "bad" : "warn"}`}>
                                 {p.status}
                               </span>
                             </td>
                             <td>
-                              <button
-                                className="btn btn-sm"
-                                onClick={() => showToast(`Viewing purchase details for ${p.id}`)}
-                              >
-                                View <Ico name="arrow" size={11} />
-                              </button>
+                              {p.status === "Pending" ? (
+                                <div className="row" style={{ gap: 6 }}>
+                                  <button className="btn btn-sm btn-success" disabled={busy} onClick={() => void transitionPurchase(p, "receive")}>Receive</button>
+                                  <button className="btn btn-sm" disabled={busy} onClick={() => void transitionPurchase(p, "cancel")}>Cancel</button>
+                                </div>
+                              ) : <span className="caption">Closed</span>}
                             </td>
                           </tr>
                         ))}
@@ -2782,9 +2856,14 @@ export default function SalesPos() {
                   <div className="section-heading">Customer Directory</div>
                   <div className="page-subtitle">Guest profiles, lifetime spend, visits and loyalty</div>
                 </div>
-                <button className="btn btn-primary" onClick={() => setActiveModal("add-customer")}>
-                  <Ico name="plus" /> Add Customer
-                </button>
+                <div className="row">
+                  <button className="btn" onClick={() => setActiveModal("customer-groups")}>
+                    <Ico name="list" /> Customer Groups
+                  </button>
+                  <button className="btn btn-primary" onClick={() => setActiveModal("add-customer")}>
+                    <Ico name="plus" /> Add Customer
+                  </button>
+                </div>
               </div>
 
               <div className="metrics" style={{ marginBottom: "20px" }}>
@@ -2848,6 +2927,7 @@ export default function SalesPos() {
                         <tr>
                           <th>Customer</th>
                           <th>Phone</th>
+                          <th>Group</th>
                           <th>Visits</th>
                           <th>Lifetime Spend</th>
                           <th>Last Visit</th>
@@ -2866,6 +2946,7 @@ export default function SalesPos() {
                               </div>
                             </td>
                             <td>{c.phone}</td>
+                            <td>{c.groupName || "General"}</td>
                             <td>{c.visits}</td>
                             <td className="bold">{money(c.spent)}</td>
                             <td>{c.last}</td>
@@ -4178,6 +4259,27 @@ export default function SalesPos() {
                 <label>Phone Number</label>
                 <input className="input" id="cust-phone-input" placeholder="07X XXX XXXX" />
               </div>
+              <div className="field">
+                <label>Email</label>
+                <input className="input" id="cust-email-input" type="email" placeholder="guest@example.com" />
+              </div>
+              <div className="field">
+                <label>Customer Group</label>
+                <select id="cust-group-input" defaultValue="">
+                  <option value="">General</option>
+                  {customerGroups.filter((group) => group.active).map((group) => (
+                    <option key={group.id} value={group.id}>{group.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field wide">
+                <label>Address</label>
+                <input className="input" id="cust-address-input" placeholder="Customer address" />
+              </div>
+              <div className="field wide">
+                <label>Notes</label>
+                <textarea className="input" id="cust-notes-input" rows={3} placeholder="Preferences, allergies or account notes" />
+              </div>
             </div>
             <div className="modal-footer">
               <button className="btn" onClick={() => setActiveModal(null)}>
@@ -4185,30 +4287,111 @@ export default function SalesPos() {
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => {
+                disabled={busy}
+                onClick={async () => {
                   const name = (document.getElementById("cust-name-input") as HTMLInputElement)?.value.trim();
                   const phone = (document.getElementById("cust-phone-input") as HTMLInputElement)?.value.trim();
+                  const email = (document.getElementById("cust-email-input") as HTMLInputElement)?.value.trim();
+                  const groupId = (document.getElementById("cust-group-input") as HTMLSelectElement)?.value || null;
+                  const address = (document.getElementById("cust-address-input") as HTMLInputElement)?.value.trim();
+                  const notes = (document.getElementById("cust-notes-input") as HTMLTextAreaElement)?.value.trim();
                   if (!name) return showToast("Customer name is required");
-                  const newCust: Customer = {
-                    id: `cust-${Date.now()}`,
-                    name,
-                    phone: phone || "—",
-                    visits: 1,
-                    spent: 0,
-                    last: "Today",
-                    initial: name.slice(0, 2).toUpperCase(),
-                    color: "#dbeafe",
-                  };
-                  const updated = [newCust, ...customers];
-                  setCustomers(updated);
-                  persistState("customers", updated);
-                  setActiveModal(null);
-                  showToast(`Customer ${name} added`);
+                  setBusy(true);
+                  try {
+                    const saved = await request("customers", {
+                      name, phone: phone || null, email: email || null, groupId,
+                      address: address || "", notes: notes || "", active: true, version: 0,
+                    });
+                    const newCustomer = customerView(saved);
+                    const updated = [newCustomer, ...customers];
+                    setCustomers(updated);
+                    persistState("customers", updated);
+                    setActiveModal(null);
+                    showToast(`Customer ${name} added`);
+                  } catch (error) {
+                    showToast((error as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
-                Add Customer
+                {busy ? "Saving…" : "Add Customer"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Customer Groups Modal */}
+      {activeModal === "customer-groups" && (
+        <div className="modal-shade" onClick={(event) => event.target === event.currentTarget && setActiveModal(null)}>
+          <div className="modal large">
+            <div className="modal-head">
+              <div>
+                <h2>Customer Groups</h2>
+                <div className="card-sub">Hyper-style pricing and loyalty segments</div>
+              </div>
+              <button className="icon-btn" onClick={() => setActiveModal(null)}><Ico name="close" /></button>
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label>Group name *</label>
+                <input className="input" id="customer-group-name" placeholder="e.g. VIP" />
+              </div>
+              <div className="field">
+                <label>Default discount (%)</label>
+                <input className="input" id="customer-group-discount" type="number" min="0" max="100" step="0.01" defaultValue="0" />
+              </div>
+              <div className="field wide">
+                <label>Description</label>
+                <input className="input" id="customer-group-description" placeholder="Who belongs in this group" />
+              </div>
+            </div>
+            <button
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={async () => {
+                const name = (document.getElementById("customer-group-name") as HTMLInputElement)?.value.trim();
+                const description = (document.getElementById("customer-group-description") as HTMLInputElement)?.value.trim();
+                const discountRate = (document.getElementById("customer-group-discount") as HTMLInputElement)?.value || "0";
+                if (!name) return showToast("Customer group name is required");
+                setBusy(true);
+                try {
+                  const saved = await request("customer-groups", {
+                    name, description: description || "", discountRate, active: true, version: 0,
+                  });
+                  setCustomerGroups((current) => [saved as CustomerGroup, ...current]);
+                  (document.getElementById("customer-group-name") as HTMLInputElement).value = "";
+                  (document.getElementById("customer-group-description") as HTMLInputElement).value = "";
+                  (document.getElementById("customer-group-discount") as HTMLInputElement).value = "0";
+                  showToast(`Customer group ${name} created`);
+                } catch (error) {
+                  showToast((error as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Ico name="plus" /> {busy ? "Saving…" : "Add Group"}
+            </button>
+            <div className="table-wrap section-gap">
+              {customerGroups.length ? (
+                <table>
+                  <thead><tr><th>Group</th><th>Description</th><th>Discount</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {customerGroups.map((group) => (
+                      <tr key={group.id}>
+                        <td className="bold">{group.name}</td>
+                        <td>{group.description || "—"}</td>
+                        <td>{Number(group.discountRate).toLocaleString("en-LK", { maximumFractionDigits: 2 })}%</td>
+                        <td><span className={`pill ${group.active ? "good" : "bad"}`}>{group.active ? "Active" : "Inactive"}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <div className="empty-box">No customer groups yet.</div>}
+            </div>
+            <div className="modal-footer"><button className="btn" onClick={() => setActiveModal(null)}>Close</button></div>
           </div>
         </div>
       )}
@@ -4229,6 +4412,14 @@ export default function SalesPos() {
             <div className="kv">
               <span>Contact phone</span>
               <strong>{viewCustomerDetails.phone}</strong>
+            </div>
+            <div className="kv">
+              <span>Email</span>
+              <strong>{viewCustomerDetails.email || "—"}</strong>
+            </div>
+            <div className="kv">
+              <span>Customer group</span>
+              <strong>{viewCustomerDetails.groupName || "General"}</strong>
             </div>
             <div className="kv">
               <span>Total visits</span>
